@@ -1,0 +1,50 @@
+name: update-data
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Yalnızca çalıştır, sonuçları commit etme"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Bağımlılıkları kur
+        run: pip install -r requirements.txt
+
+      - name: Python testleri
+        run: python -m unittest discover -s tests -v
+
+      - name: Node testleri
+        run: node --test tests/test_price_history_browser.js tests/test_prediction_listing.js
+
+      - name: Taramayı çalıştır
+        run: python scanner.py
+
+      - name: Sonuçları commit et
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          git config user.name "coin-radar-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add docs/data.json docs/report.json
+          if git diff --cached --quiet; then
+            echo "Değişiklik yok, commit oluşturulmadı."
+          else
+            git commit -m "veri güncellendi"
+            git push
+          fi

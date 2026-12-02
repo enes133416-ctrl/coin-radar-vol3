@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analist Önerisi (Taslak) — Coin Radar</title>
+<style>
+:root{--bg:#0e131a;--card:#161d27;--ink:#e6ebf2;--mute:#8b98a9;--line:#263140;--up:#3ecfb8;--dn:#ff7b9c;--warn:#f0c14d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
+main{max-width:1180px;margin:0 auto;padding:18px 14px 50px}
+h1{margin:0;font-size:30px;letter-spacing:-.03em}
+.draft{display:inline-block;background:#3b3114;color:var(--warn);border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;margin-left:8px;vertical-align:middle}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.bd{border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;background:var(--card);border:1px solid var(--line)}
+.bd.ok{color:var(--up)}.bd.bad{color:var(--dn)}.bd.mid{color:var(--warn)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+.decision{font-size:20px;font-weight:800}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.sliders label{display:block;color:var(--mute);margin-bottom:4px}
+input[type=range]{width:100%}
+button{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button.on{border-color:var(--up);color:var(--up)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mute);font-size:11px;text-transform:uppercase;cursor:pointer}
+.pos{color:var(--up)}.neg{color:var(--dn)}.mute{color:var(--mute)}
+svg{max-width:100%}
+footer{color:var(--mute);font-size:12px;margin-top:24px}
+a{color:var(--up)}
+</style>
+</head>
+<body>
+<main>
+<h1>Analist Önerisi <span class="draft">TASLAK</span></h1>
+<p class="mute">Bu sayfa production arayüzünün yerine geçmez; bir sonraki sürüm için analiz taslağıdır. Yatırım tavsiyesi değildir. <a href="../index.html">Ana sayfa</a></p>
+<div class="badges" id="health"></div>
+
+<div class="card"><div class="decision" id="decision">Veri yükleniyor…</div><div class="mute" id="decision-sub"></div></div>
+
+<div class="card">
+  <div style="margin-bottom:10px">Hazır eşikler:
+    <button data-p="10,10">±10</button> <button data-p="7.5,2.5">7.5 / 2.5</button> <button data-p="5,2">5 / 2</button>
+  </div>
+  <div class="sliders">
+    <div><label>Hedef: <b id="v-t"></b>%</label><input type="range" id="s-t" min="1" max="20" step="0.5" value="10"></div>
+    <div><label>Stop: <b id="v-s"></b>%</label><input type="range" id="s-s" min="1" max="20" step="0.5" value="10"></div>
+    <div><label>Maliyet (komisyon+kayma): <b id="v-c"></b>%</label><input type="range" id="s-c" min="0" max="2" step="0.05" value="0.2"></div>
+  </div>
+  <p class="mute">EV = p·(hedef−maliyet) − (1−p)·(stop+maliyet) &nbsp;|&nbsp; Başabaş p = (stop+maliyet)/(hedef+stop) = <b id="be"></b></p>
+  <p class="mute">Not: Model p değerleri ±%10 simetrik hedefe göre kalibre edilmiştir; farklı hedef/stop için EV yalnızca <i>yaklaşık</i> bir senaryo hesabıdır.</p>
+</div>
+
+<div class="card tw">
+  <table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table>
+</div>
+
+<div class="card"><b>Kalibrasyon grafiği (yükseliş)</b><div id="calib"></div></div>
+<div class="card tw"><b>Pending ledger</b>
+  <table><thead><tr><th>Zaman</th><th>Coin</th><th>Yön</th><th>p</th><th>Fiyat</th></tr></thead><tbody id="ledger"></tbody></table>
+</div>
+
+<footer>Bu sayfadaki statik analiz sayıları (ör. sabit eşik örnekleri) gerçek production sonucu değildir. Canlı değerler ../docs/data.json dosyasından okunur. Yatırım tavsiyesi değildir.</footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const STABLE = new Set(["USDC","FDUSD","TUSD","USDP","DAI","USD1","XUSD","USDE","USDS","USDD","PYUSD","RLUSD","EURC","BUSD","AEUR"]);
+const TOKENIZED = new Set(["TSLAON","NVDAON","AAPLON","COINON","MSTRON","GOOGLON","AMZNON","METAON","SPYON","QQQON","TSLAX","NVDAX","AAPLX","COINX","MSTRX"]);
+const klass = s => STABLE.has(s) ? "Stable (elendi)" : TOKENIZED.has(s) ? "Tokenize hisse" : "Kripto";
+let D = null, sortKey = "ev", sortDir = -1;
+const P = {t: 10, s: 10, c: 0.2};
+
+function wilson(p, n, z = 1.645) {
+  if (!(n > 0)) return [null, null];
+  const d = 1 + z * z / n, c = p + z * z / (2 * n), r = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
+  return [(c - r) / d, (c + r) / d];
+}
+const pc = (x, d = 1) => x == null || !isFinite(x) ? "—" : (x * 100).toFixed(d) + "%";
+
+function rows() {
+  const m = (D.metrics && D.metrics.up) || {};
+  const nEff = m.test_rows ? Math.max(1, m.test_rows / (D.horizon || 24)) : null; // yaklaşık bağımsız örnek
+  const out = [];
+  (D.coins || []).forEach(c => {
+    const k = klass(c.symbol);
+    if (k.startsWith("Stable")) return;
+    [["up", c.p_up], ["dn", c.p_dn]].forEach(([side, p]) => {
+      if (p == null) return;
+      const [lo, hi] = wilson(p, nEff);
+      const ev = (p * (P.t - P.c) - (1 - p) * (P.s + P.c)) / 100;
+      const evR = ev / (P.s / 100);
+      const bk = c.book || {};
+      const depth = bk.bid_depth_usdt != null ? Math.min(bk.bid_depth_usdt, bk.ask_depth_usdt) : null;
+      const high = c.risk && c.risk.level === "yüksek";
+      out.push({sym: c.symbol, klass: k, side, p, lo, hi, ev, evR, atr: c.ind && c.ind.atr14, depth,
+        reason: (c.risk && c.risk.reasons || []).join("; "), status: high ? "Ticaret yok (risk)" : evR > 0 ? "Pozitif EV" : "Ticaret yok"});
+    });
+  });
+  return out;
+}
+const COLS = [["sym","Coin"],["klass","Sınıf"],["side","Yön"],["p","Kalibre p"],["lo","Wilson %90 bant"],["evR","EV (R)"],["atr","ATR"],["depth","Likidite"],["reason","Neden"],["status","Durum"]];
+function render() {
+  $("v-t").textContent = P.t; $("v-s").textContent = P.s; $("v-c").textContent = P.c;
+  $("be").textContent = pc((P.s + P.c) / (P.t + P.s), 1);
+  if (!D) return;
+  const rs = rows();
+  rs.sort((a, b) => { const x = a[sortKey], y = b[sortKey]; if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
+  const pos = rs.filter(r => r.status === "Pozitif EV");
+  $("decision").textContent = pos.length ? "Pozitif beklenti adayı: " + pos.length : "Ticaret yok";
+  $("decision").style.color = pos.length ? "var(--up)" : "var(--dn)";
+  $("decision-sub").textContent = pos.length ? "Yalnızca seçilen hedef/stop/maliyet varsayımı altında; model belirsizliği ve rejim değişimi dikkate alınmamıştır." : "Seçilen varsayımlarda başabaş olasılığı aşılan aday yok.";
+  $("thead").innerHTML = COLS.map(([k, t]) => `<th data-k="${k}">${t}${k === sortKey ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("");
+  $("tbody").innerHTML = rs.slice(0, 400).map(r => `<tr><td><b>${esc(r.sym)}</b></td><td>${esc(r.klass)}</td><td>${r.side === "up" ? "Yükseliş" : "Düşüş"}</td><td>${pc(r.p)}</td><td>${pc(r.lo)}–${pc(r.hi)}</td><td class="${r.evR > 0 ? "pos" : "neg"}">${r.evR.toFixed(2)}</td><td>${pc(r.atr, 2)}</td><td>${r.depth == null ? "—" : Math.round(r.depth / 1000) + " Bin $"}</td><td class="mute">${esc(r.reason)}</td><td>${esc(r.status)}</td></tr>`).join("");
+}
+function health() {
+  const age = D.generated ? (Date.now() - Date.parse(D.generated)) / 3.6e6 : null;
+  const b = [];
+  b.push(["Veri yaşı: " + (age == null ? "yok" : age.toFixed(1) + " sa"), age == null ? "bad" : age < 8 ? "ok" : "mid"]);
+  b.push(["Coin: " + ((D.meta && D.meta.coins) || 0), (D.meta && D.meta.coins) ? "ok" : "bad"]);
+  b.push(["Etiket: " + (D.label_version || "?"), D.label_version === "first_touch_v1" ? "ok" : "bad"]);
+  const f = D.metrics && D.metrics.up && D.metrics.up.folds;
+  b.push(["Fold: " + (f ? f.length : 0), f && f.length ? "ok" : "mid"]);
+  $("health").innerHTML = b.map(([t, c]) => `<span class="bd ${c}">${esc(t)}</span>`).join("");
+}
+function calib() {
+  const cv = D.metrics && D.metrics.up && D.metrics.up.calibration_curve;
+  if (!cv || !cv.length) { $("calib").innerHTML = '<p class="mute">Veri yok</p>'; return; }
+  const W = 300, pts = cv.filter(b => b.mean_probability != null).map(b => [b.mean_probability, b.event_rate]);
+  const mx = Math.max(0.05, ...pts.map(p => Math.max(p[0], p[1])));
+  const X = v => 30 + v / mx * (W - 40), Y = v => W - 20 - v / mx * (W - 40);
+  $("calib").innerHTML = `<svg width="${W}" height="${W}"><line x1="${X(0)}" y1="${Y(0)}" x2="${X(mx)}" y2="${Y(mx)}" stroke="#8b98a9" stroke-dasharray="4"/>${pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="#3ecfb8"/>`).join("")}<text x="30" y="14" fill="#8b98a9" font-size="11">x: tahmin, y: gerçekleşme</text></svg>`;
+}
+function ledger() {
+  const p = (D.pending || []).slice().reverse();
+  $("ledger").innerHTML = p.length ? p.map(r => `<tr><td>${esc(r.t)}</td><td>${esc(r.sym)}</td><td>${r.side === "up" ? "Yükseliş" : "Düşüş"}</td><td>${pc(r.p)}</td><td>${r.price == null ? "sonraki açılış" : r.price}</td></tr>`).join("") : '<tr><td colspan="5" class="mute">Kayıt yok</td></tr>';
+}
+async function load() {
+  for (const url of ["../docs/data.json", "../data.json"]) {
+    try { const r = await fetch(url + "?" + Date.now()); if (r.ok) return await r.json(); } catch (e) {}
+  }
+  throw new Error("data.json okunamadı");
+}
+document.addEventListener("click", e => {
+  const th = e.target.closest("th[data-k]");
+  if (th) { const k = th.dataset.k; if (k === sortKey) sortDir *= -1; else { sortKey = k; sortDir = -1; } render(); }
+  const b = e.target.closest("button[data-p]");
+  if (b) { const [t, s] = b.dataset.p.split(",").map(Number); P.t = t; P.s = s; $("s-t").value = t; $("s-s").value = s; render(); }
+});
+[["s-t","t"],["s-s","s"],["s-c","c"]].forEach(([id, k]) => $(id).addEventListener("input", () => { P[k] = parseFloat($(id).value); render(); }));
+render();
+load().then(d => { D = d; health(); calib(); ledger(); render(); }).catch(() => { $("decision").textContent = "Veri bulunamadı"; });
+</script>
+</body>
+</html>
