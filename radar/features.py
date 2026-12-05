@@ -166,7 +166,10 @@ def add_futures(f: pd.DataFrame, history: dict | None) -> pd.DataFrame:
     f["funding_rate"] = fr
     f["funding_mean24"] = fr.rolling(24, min_periods=24).mean()
     f["funding_change24"] = fr - fr.shift(24)
-    tol, delay = pd.Timedelta(hours=2), HOUR  # +1 saat ihtiyatlı gecikme
+    # Canlı API: +1 saat ihtiyatlı gecikme. Arşiv kaynağı: sabit (ör. 48 saat) gecikme; eğitim ve
+    # canlı tahmin aynı gecikmeyi kullandığı için seriler tutarlıdır.
+    tol = pd.Timedelta(hours=2)
+    delay = HOUR * max(1, int(history.get("delay_hours") or 1))
     oi = pd.Series(_asof(ct, _series(history.get("oi"), "timestamp", "sumOpenInterest"), tol, delay), index=f.index)
     f["open_interest"] = oi
     for n in (1, 4, 24):

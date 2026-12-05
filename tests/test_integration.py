@@ -99,6 +99,12 @@ class IntegrationTests(unittest.TestCase):
                 data = json.load(fh)
             with open(cfg["report_output"], encoding="utf-8") as fh:
                 report = json.load(fh)
+            with open(os.path.join(tmp, "ledger.json"), encoding="utf-8") as fh:
+                ledger = json.load(fh)
+            # ikinci tarama 1 saat sonra: açık penceresi olan coin+yön tekrar kaydedilmez
+            scanner.main(cfg, now=now + H1, api=FakeBinance(now))
+            with open(os.path.join(tmp, "ledger.json"), encoding="utf-8") as fh:
+                ledger2 = json.load(fh)
 
         self.assertEqual(data["label_version"], "first_touch_v1")
         self.assertEqual(len(data["coins"]), 13)
@@ -122,13 +128,24 @@ class IntegrationTests(unittest.TestCase):
         wicky = next(c for c in data["coins"] if c["symbol"] == "WICKY")
         self.assertEqual(wicky["risk"]["level"], "yüksek")
         self.assertNotIn("WICKY", [r["sym"] for r in data["pending"]])
-        self.assertNotIn("WICKY", [r["symbol"] for r in data["price_history"]])
+        self.assertNotIn("WICKY", [r["symbol"] for r in ledger["price_history"]])
+        self.assertEqual(data["ledger"], "ledger.json")
+        self.assertNotIn("price_history", data)
+        self.assertIn(data["meta"]["direction"]["mode"], ("p_dir", "balance"))
+        self.assertEqual(data["meta"]["futures"]["source"], "live")
 
-        # price_history: filtre sonrası top_k, doldurma yok
+        # price_history: filtre sonrası top_k, doldurma yok (her iki yön)
         expected = risk.pick(data["coins"], "up", cfg, cfg["top_k"])
-        self.assertEqual([r["symbol"] for r in data["price_history"]], [c["symbol"] for c in expected])
-        self.assertEqual(len(data["price_history"]), min(cfg["top_k"], 12))
-        self.assertTrue(all(r["status"] == "pending" for r in data["price_history"]))
+        ph_up = [r for r in ledger["price_history"] if r["side"] == "up"]
+        self.assertEqual([r["symbol"] for r in ph_up], [c["symbol"] for c in expected])
+        self.assertEqual(len(ph_up), min(cfg["top_k"], 12))
+        self.assertTrue(all(r["status"] == "pending" for r in ledger["price_history"]))
+
+        # defter birikimi: ikinci taramada yinelenen (örtüşen) kayıt yok
+        self.assertEqual(ledger["pending"], data["pending"])
+        keys = [(r["sym"], r["side"]) for r in ledger2["pending"]]
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertEqual(len(ledger2["pending"]), len(ledger["pending"]))
 
         # pending: price null, reference_price null
         self.assertGreater(len(data["pending"]), 0)

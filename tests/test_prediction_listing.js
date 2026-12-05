@@ -45,7 +45,7 @@ function baseData(coins, extra = {}) {
   }, extra);
 }
 
-async function loadPage(data) {
+async function loadPage(data, files = {}) {
   const els = {};
   const document = {
     getElementById: (id) => els[id] || (els[id] = makeEl(id)),
@@ -55,7 +55,11 @@ async function loadPage(data) {
   const ctx = {
     document, console, setInterval: () => 0, clearInterval() {},
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
-    fetch: async () => ({ ok: true, status: 200, json: async () => data }),
+    fetch: async (url) => {
+      const name = String(url).split("?")[0];
+      if (name in files) return files[name] === null ? { ok: false, status: 404, json: async () => ({}) } : { ok: true, status: 200, json: async () => files[name] };
+      return { ok: true, status: 200, json: async () => data };
+    },
   };
   ctx.window = ctx;
   ctx.PriceHistory = { quote: async () => 1, refresh: async (r) => r };
@@ -65,7 +69,7 @@ async function loadPage(data) {
   return { els, ctx };
 }
 
-const rows = (el) => (el.innerHTML.match(/class="row"/g) || []).length;
+const rows = (el) => (el.innerHTML.match(/class="row[ "]/g) || []).length;
 const all200 = () => Array.from({ length: 200 }, (_, i) => coin(i));
 
 test("200 düşük riskli coin iki listede de 200 satır, 150 sınırı yok", async () => {
@@ -118,4 +122,24 @@ test("Sonuçlar sekmesi max_up/max_dn ve hedef rozetlerini gösterir", async () 
     assert.ok(h.includes(t), t);
   }
   assert.ok(els["res-daily"].innerHTML.includes("2025-01-03"));
+});
+
+test("kayıt defteri ayrı ledger.json'dan okunur; veri_yok rozeti ve takip etiketi", async () => {
+  const done = { t: "2025-01-02T00:00:00", sym: "LEDG", side: "dn", p: 0.4, result: "veri_yok", hit: null, max_up: null, max_dn: null };
+  const hit = { t: "2025-01-02T01:00:00", sym: "HITT", side: "up", p: 0.4, price: 1, reference_price: 1, result: "yukari", hit: true, hit_hours: 5, max_up: 0.15, max_dn: -0.01, close_ret: 0.08 };
+  const coins = [coin(1), coin(2)];
+  const data = baseData(coins, { meta: { coins: 2, filters: { risk_filter_enabled: true, direction_filter_enabled: true, direction_mode: "balance", top_k: 10 } } });
+  const { els } = await loadPage(data, { "ledger.json": { pending: [], track: [done, hit], price_history: [] } });
+  const h = els["res-table"].innerHTML;
+  assert.ok(h.includes("LEDG") && h.includes("Veri yok"), "veri_yok kaydı");
+  assert.ok(h.includes("Tuttu ✓ · 5 sa"), "hedefe ulaşma süresi");
+  // balance modunda p_dn > p_up olan coinler düşüş adayıdır ve "Takipte" etiketi alır
+  assert.ok(els["list-dn"].innerHTML.includes("Takipte #1"));
+  assert.ok(!els["list-up"].innerHTML.includes("Takipte"));
+});
+
+test("ledger.json yoksa data.json içindeki defter kullanılır", async () => {
+  const track = [{ t: "2025-01-03T00:00:00", sym: "OLDD", side: "up", p: 0.3, price: 1, reference_price: 1, result: "yok", hit: false, max_up: 0.02, max_dn: -0.03 }];
+  const { els } = await loadPage(baseData([coin(1)], { track }), { "ledger.json": null });
+  assert.ok(els["res-table"].innerHTML.includes("OLDD"));
 });

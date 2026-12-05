@@ -60,20 +60,23 @@ def update_record(rec: dict, api, now) -> dict:
     return out
 
 
-def update_history(history, coins, api, cfg, now) -> list[dict]:
+def update_history(history, coins, api, cfg, now, sides=("up", "dn")) -> list[dict]:
     now = _ts(now)
     records = [update_record(r, api, now) for r in (history or [])]
     new = []
-    for c in risk.pick(coins, "up", cfg, cfg["top_k"]):
-        base = {"symbol": c["symbol"], "recorded_at": _iso(now), "probability": c["p_up"],
-                "high": None, "low": None}
-        try:
-            j = api.spot("/api/v3/ticker/price", {"symbol": c["symbol"] + "USDT"})
-            price = float(j["price"])
-            if not (math.isfinite(price) and price > 0):
-                raise ValueError("geçersiz fiyat")
-            new.append({**base, "price": price, "status": "pending", "error": None})
-        except Exception as exc:  # noqa: BLE001  eski model fiyatı kullanılmaz
-            new.append({**base, "price": None, "status": "unavailable",
-                        "error": f"Anlık fiyat alınamadı: {exc}"})
-    return (records + new)[-400:]
+    for side in sides:
+        key = "p_up" if side == "up" else "p_dn"
+        for c in risk.pick(coins, side, cfg, cfg["top_k"]):
+            base = {"symbol": c["symbol"], "side": side, "recorded_at": _iso(now), "probability": c[key],
+                    "threshold": cfg.get("threshold"), "high": None, "low": None}
+            try:
+                j = api.spot("/api/v3/ticker/price", {"symbol": c["symbol"] + "USDT"})
+                price = float(j["price"])
+                if not (math.isfinite(price) and price > 0):
+                    raise ValueError("geçersiz fiyat")
+                new.append({**base, "price": price, "status": "pending", "error": None})
+            except Exception as exc:  # noqa: BLE001  eski model fiyatı kullanılmaz
+                new.append({**base, "price": None, "status": "unavailable",
+                            "error": f"Anlık fiyat alınamadı: {exc}"})
+    cap = int(cfg.get("price_history_max", 400))
+    return (records + new)[-cap:]

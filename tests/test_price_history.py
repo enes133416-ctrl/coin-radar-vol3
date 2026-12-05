@@ -96,8 +96,10 @@ class HistoryTests(unittest.TestCase):
         coins = [coin("LOW", 0.2), coin("TOP", 0.9), coin("RISKY", 0.95, level="yüksek"),
                  coin("NODIR", 0.8, p_dir=0.3), coin("MID", 0.5)]
         api = FakeAPI(prices={"TOPUSDT": 12.5, "MIDUSDT": 7.0, "LOWUSDT": 1.5})
-        out = update_history([], coins, api, CFG, "2025-01-01T00:00:00Z")
+        allr = update_history([], coins, api, CFG, "2025-01-01T00:00:00Z")
+        out = [r for r in allr if r["side"] == "up"]
         self.assertEqual([r["symbol"] for r in out], ["TOP", "MID", "LOW"])
+        self.assertEqual([r["symbol"] for r in allr if r["side"] == "dn"], ["NODIR"])
         self.assertEqual([r["price"] for r in out], [12.5, 7.0, 1.5])
         self.assertTrue(all(r["status"] == "pending" and r["high"] is None and r["error"] is None for r in out))
         self.assertEqual(out[0]["probability"], 0.9)
@@ -109,10 +111,13 @@ class HistoryTests(unittest.TestCase):
         self.assertIsNone(out[0]["price"])
         self.assertTrue(out[0]["error"])
 
-    def test_keeps_last_400(self):
-        old = [dict(rec(), status="complete") for _ in range(450)]
-        out = update_history(old, [], FakeAPI(), CFG, "2025-01-01T00:00:00Z")
+    def test_keeps_last_cap(self):
+        cfg = dict(CFG, price_history_max=400)
+        old = [dict(rec(), status="complete", n=i) for i in range(450)]
+        out = update_history(old, [], FakeAPI(), cfg, "2025-01-01T00:00:00Z")
         self.assertEqual(len(out), 400)
+        self.assertEqual(out[-1]["n"], 449)  # en yeniler korunur
+        self.assertEqual(CFG["price_history_max"], 1000)
 
 
 if __name__ == "__main__":

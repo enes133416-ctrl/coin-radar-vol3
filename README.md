@@ -21,19 +21,21 @@ cd docs
 python -m http.server 8000
 ```
 
-Ardından `http://localhost:8000` adresini açın. `scanner.py` **Binance'e ağ erişimi** gerektirir (varsayılan `data-api.binance.vision` ve `fapi.binance.com`). Testler gerçek Binance isteği yapmaz. Ağ yoksa tarama çalışmaz ve eski `docs/data.json` / `docs/report.json` değiştirilmez.
+Ardından `http://localhost:8000` adresini açın. `scanner.py` **Binance'e ağ erişimi** gerektirir (`data-api.binance.vision`, `fapi.binance.com`; futures API'si bölge engeli verirse `data.binance.vision` arşivi). Testler gerçek Binance isteği yapmaz. Ağ yoksa tarama çalışmaz ve eski `docs/data.json` / `docs/report.json` değiştirilmez.
 
 ## Dosya yapısı ve modüller
 
 | Yol | Görev |
 | --- | --- |
 | `scanner.py` | Ana iş akışı: evren, özellikler, walk-forward, tahmin, risk, canlı takip, çıktı yazımı |
-| `radar/data.py` | Binance istemcisi (universe, klines, book, futures_history, monitoring) |
+| `radar/data.py` | Binance istemcisi (universe, klines, book, futures_history + arşiv yedeği, monitoring) |
 | `radar/features.py` | 55 özellik, futures hizalama, cross-sectional özellikler, ilk temas etiketleri |
 | `radar/model.py` | split/purge, thin, özellik seçimi, p_up/p_dn/p_dir eğitimi, kalibrasyon, metrikler, evaluate |
 | `radar/risk.py` | Kural tabanlı risk filtresi ve ortak aday seçimi (`pick`) |
 | `radar/price_history.py` | Ortak fiyat kayıtları (1 dakikalık mumlarla 24 saatlik high/low) |
 | `docs/index.html`, `docs/price-history.js` | Statik arayüz ve tarayıcı tarafı fiyat kayıtları |
+| `docs/data.json` | Son tarama: coinler, olasılıklar, metrikler, özet |
+| `docs/ledger.json` | Kalıcı kayıt defteri: bekleyen/sonuçlanan tahminler ve ortak fiyat kayıtları |
 | `docs/oneri/index.html` | Taslak "Analist Önerisi" sayfası (production'ın yerine geçmez) |
 | `arastirma/` | Production'dan bağımsız araştırma betikleri |
 | `ANALIZ.md`, `TASARIM.md` | Bir sonraki sürüm için öneriler. **Production koduna uygulanmamıştır.** |
@@ -59,6 +61,7 @@ Ardından `http://localhost:8000` adresini açın. `scanner.py` **Binance'e ağ 
 - **Purge:** Train, calibration ve test arasında en az 24 saat boşluk vardır (p_dir modeli dahil). Örnekleme `sample_stride_hours` ile sabit UTC fazında seyreltilir.
 - **Walk-forward:** Benzersiz zamanların son ~%30'u, her biri `test_fraction` büyüklüğünde üç ardışık test bloğuna ayrılır. Son production modeli, en güncel ayrı calibration dönemiyle yeniden eğitilir; test/calibration verisi eğitime karışmaz.
 - **Futures gecikmesi:** OI ve long/short serileri +1 saat ihtiyatlı gecikmeyle hizalanır (tolerans 2 saat); funding as-of hizalanır (tolerans 24 saat). Güncel OI snapshot'ı geçmişe yazılmaz; eksik veri gelecekle doldurulmaz.
+- **Futures arşiv yedeği:** `fapi.binance.com` bazı bölgelerden (GitHub Actions dahil) HTTP 451 döndürür. Bu ilk görüldüğünde tarama boyunca canlı API bir daha denenmez ve OI, global ve top trader long/short oranları `data.binance.vision` günlük *metrics* arşivinden (son `futures_archive_days` gün) okunur. Arşiv ~1 gün gecikmeyle yayınlandığından seriler eğitimde ve canlı tahminde **aynı sabit gecikmeyle** (`futures_archive_lag_hours`, 48 saat) hizalanır. Funding arşivde günlük olmadığı için bu modda boştur. İndirilen günler `.cache/futures-archive` altında önbelleklenir.
 - **Order book snapshot:** Spread/derinlik yalnızca anlık görüntüdür; eğitim özelliği değildir.
 
 ## Risk filtresi (`radar/risk.py`)
@@ -80,7 +83,12 @@ Her kural ihlali 1 puandır (Binance izleme uyarısı doğrudan 3 puan). Puan �
 
 > **Risk filtresi tasfiye olmayacağını garanti etmez.** Kural tabanlıdır ve tarihsel likidasyon verisi yoktur. Risk değerlendirmesi model eğitimini etkilemez; yalnızca çıktı/seçim aşamasında uygulanır. "Yüksek" riskli coinler takip ve price_history listelerine girmez, tahmin listesinde varsayılan olarak gizlenir.
 
-**Yön filtresi** (`direction_filter_enabled`): yükseliş adayları `p_dir >= direction_up_min`, düşüş adayları `p_dir <= direction_dn_max` koşulunu sağlamalıdır; `p_dir` null olan coin aday olamaz. Yeterli aday yoksa liste **doldurulmaz**.
+**Yön filtresi** (`direction_filter_enabled`) iki modda çalışır ve mod her taramada `meta.direction` alanına yazılır:
+
+- **`p_dir`**: yön modelinin walk-forward `dir_auc` değeri `direction_min_auc` (0,55) ve üzerindeyse; yükseliş adayları `p_dir >= direction_up_min`, düşüş adayları `p_dir <= direction_dn_max` koşulunu sağlamalıdır.
+- **`balance`**: yön modeli zayıfsa (AUC eşiğin altında, model kurulamadı ya da isotonic kalibrasyon tüm coinlere aynı `p_dir` değerini verdiyse). Bu durumda eski filtre ya tüm coinleri tek yöne atıyor ya da listeyi tamamen boşaltıyordu. Yükseliş adayı için `p_up > p_dn`, düşüş adayı için `p_dn > p_up` aranır.
+
+Yeterli aday yoksa liste **doldurulmaz**.
 
 ## Config parametreleri
 
@@ -88,7 +96,7 @@ Her kural ihlali 1 puandır (Binance izleme uyarısı doğrudan 3 puan). Puan �
 | --- | --- |
 | `spot_base`, `futures_base` | Binance public taban adresleri |
 | `top_n` | `null` ise coin sayısı sınırsız, sayı ise ilk N |
-| `min_volume_usdt`, `min_history_hours`, `kline_pages` | Evren hacim eşiği, gerekli geçmiş, 1000'lik kline sayfa sayısı |
+| `min_volume_usdt`, `min_history_hours`, `kline_pages` | Evren hacim eşiği, gerekli geçmiş, 1000'lik kline sayfa sayısı (5 → ~208 gün) |
 | `horizon_hours`, `threshold` | Etiket ufku (24) ve eşik (0,10) |
 | `atr_target_enabled`, `atr_*` | ATR tabanlı ikinci etiket; **varsayılan kapalı**, açılırsa yalnızca `comparison` raporuna yazılır |
 | `max_spread_pct`, `min_depth_usdt_per_side`, `order_book_limit`, `depth_band_pct` | Order book eleme filtresi |
@@ -99,6 +107,9 @@ Her kural ihlali 1 puandır (Binance izleme uyarısı doğrudan 3 puan). Puan �
 | `funding_interval_hours` | `hours_to_funding` için |
 | `request_*` | Timeout, tekrar sayısı, istekler arası bekleme |
 | `risk_*` | Risk kuralı eşikleri. **En etkili ayar: `risk_max_atr14`** |
+| `direction_min_auc` | Yön modelinin kullanılması için gereken en düşük walk-forward `dir_auc`; altında `balance` modu |
+| `futures_archive_*` | Arşiv yedeği: açık/kapalı, taban adres, gün sayısı, sabit gecikme (saat), paralel indirme, önbellek klasörü |
+| `ledger_max_track`, `ledger_max_pending`, `price_history_max` | Kayıt defteri kapasiteleri (5000 / 500 / 1000) |
 | `direction_filter_enabled`, `direction_up_min`, `direction_dn_max` | Yön filtresi. **Liste çok boş kalırsa `risk_max_atr14`'ü yükseltin, `direction_up_min`'i düşürün, `direction_dn_max`'ı yükseltin (gevşetin).** |
 | `skip_assets` | Elenen stable/wrapped varlıklar |
 | `model_params` | LightGBM parametreleri |
@@ -106,25 +117,33 @@ Her kural ihlali 1 puandır (Binance izleme uyarısı doğrudan 3 puan). Puan �
 
 ## Arayüz sekmeleri
 
-1. **Tahminler** — iki sütun (yükseliş/düşüş adayları), arama, sıralama, favoriler, "Riskli coinleri gizle", detay penceresi (55 gösterge, risk, order book, katkılar).
-2. **Sonuçlar** — 24 saat sonra referans fiyata göre **en yüksek/en düşük %** ve **±%10 hedef isabeti** (Tuttu / Tutmadı / Sıra belirsiz / Ters yön önce geldi). Yüzdeler 24 saatlik mumların high/low değerlerinden hesaplanır, komisyon/kayma içermez.
-3. **Fiyat kayıtları** — ortak (otomatik) ve tarayıcıya özel kayıtlar.
-4. **Takip** — canlı kayıt defteri (bekliyor / tuttu / tutmadı / sıra belirsiz).
-5. **Model** — açıklama, walk-forward metrikleri (AUC, Brier, precision@10, base rate), yön modeli metrikleri, gain importance, kalibrasyon.
+Koyu tema varsayılandır (işletim sistemi açık temadaysa açık tema); sağ üstteki düğmeyle değiştirilebilir. Yükseliş/düşüş renkleri (`#20b2aa` / `#ef5b5b` koyu, `#008c82` / `#d9465f` açık) renk körlüğü doğrulayıcısından geçirilmiştir; renk hiçbir yerde tek başına anlam taşımaz (▲/▼ ikonları ve metin etiketleri vardır).
 
-Kayıt defterinde `result` yalnızca `yukari`, `asagi`, `yok`, `belirsiz` değerlerini alır.
+1. **Tahminler** — iki sütun (yükseliş/düşüş), arama, sıralama (olasılık, baz orana göre kat, oynaklık, hacim, değişim), favoriler, "yalnızca takip adayları", "Riskli coinleri gizle". Olasılık çubuğundaki dikey çizgi baz orandır, `×` değeri baz orana göre kattır. Takip defterine giren adaylar sol kenar şeridi ve "Takipte #n" etiketiyle işaretlenir. Satıra tıklayınca detay penceresi (55 gösterge, risk, order book, katkılar, bu coinin kayıtları) açılır.
+2. **Performans** — canlı isabet kartları (tahmin ortalaması ve baz oranla birlikte), günlük isabet grafiği, canlı kalibrasyon grafiği, filtrelenebilir/sayfalı kayıt defteri (bekleyenlerde kalan süre çubuğu), CSV dışa aktarma, günlük özet tablosu. (Eski "Sonuçlar" ve "Takip" sekmeleri aynı veriyi iki kez gösteriyordu; birleştirildi.)
+3. **Fiyat kayıtları** — ortak (otomatik) ve tarayıcıya özel kayıtlar, iki yön, hedef görüldü mü, kaynak filtresi, CSV ve "kayıtlarımı temizle".
+4. **Model** — veri kaynağı ve yön modu açıklaması, walk-forward metrikleri (AUC, Brier, ilk-10 isabeti, baz oran, kat), kalibrasyon grafiği ve tablosu, gain importance.
+
+## Kayıt defteri (`docs/ledger.json`)
+
+- Her taramada her yönden ilk `top_k` aday (risk ve yön filtresinden geçen) `pending` listesine yazılır. Aynı coin ve yön için 24 saatlik penceresi hâlâ açık bir kayıt varsa yenisi **eklenmez**; böylece örtüşen pencereler aynı hareketi birden çok kez sayıp istatistiği şişirmez.
+- Kayıtta `p`, `p_other`, `p_dir`, `rank`, `risk` saklanır. Referans fiyat yayından sonraki ilk tam saatlik mumun açılışıdır.
+- 24 saat dolunca ilk temas kuralıyla sonuçlanır: `result` ∈ `yukari`, `asagi`, `yok`, `belirsiz`, `veri_yok`. Ayrıca `max_up`, `max_dn`, `close_ret` (24s kapanış getirisi) ve `hit_hours` (hedefe kaç saatte ulaşıldı) yazılır.
+- Coin o taramada evrende değilse mumları ayrıca indirilir. 72 saat içinde hâlâ veri yoksa kayıt eskiden olduğu gibi sessizce silinmez; `veri_yok` olarak deftere geçer.
+- Kapasite: 5000 sonuçlanan, 500 bekleyen, 1000 fiyat kaydı. `data.json` yalnızca son 300 sonucu ve `results_summary` özetini (30 günlük günlük özet, olasılık kovalarına göre canlı kalibrasyon, ortalama tahmin, medyan hedef süresi) taşır.
+- İlk çalıştırmada eski `data.json` içindeki `pending`/`track`/`price_history` otomatik olarak deftere taşınır.
 
 ## Ortak fiyat kayıtları ve tarayıcıya özel kayıtlar
 
-- **Ortak (Otomatik):** Her başarılı taramada `p_up` en yüksek `top_k` coin (risk ve yön filtresinden geçenler) için Binance anlık USDT fiyatı kaydedilir; `data.json` içindeki `price_history` alanında tutulur ve herkes için aynıdır.
-- **Bu tarayıcı:** "Yükseliş adaylarını şimdi kaydet" ile ziyaretçinin tarayıcısı Binance'ten quote alır ve `localStorage` (`coin-radar-personal-prices-v1`) içine yazar. Yalnızca o cihazda görünür.
+- **Ortak (Otomatik):** Her başarılı taramada her iki yönün adayları (risk ve yön filtresinden geçen ilk `top_k`) için Binance anlık USDT fiyatı kaydedilir; `ledger.json` içindeki `price_history` alanında tutulur ve herkes için aynıdır.
+- **Bu tarayıcı:** "Adayları şimdi kaydet" ile ziyaretçinin tarayıcısı Binance'ten quote alır ve `localStorage` (`coin-radar-personal-prices-v1`) içine yazar. Yalnızca o cihazda görünür.
 - Sonraki 24 saatin high/low değeri **tamamlanmış 1 dakikalık mumlardan** hesaplanır. Kayıt anını içeren kısmi dakika dışlanır; ilk tam dakikadan başlanır. Mum sürekliliği doğrulanmadan değer yayınlanmaz; eksik mumda önceki doğrulanmış değerler korunur ve hata gösterilir. Fiyat alınamazsa kayıt `unavailable` olur, model fiyatı kullanılmaz.
-- En fazla **400 kayıt** tutulur. Yüzdeler teoriktir; komisyon ve kayma içermez.
+- Yüzdeler teoriktir; komisyon ve kayma içermez.
 
 ## GitHub Pages ve otomatik güncelleme
 
 1. Repo ayarlarında **Settings → Pages → Branch: `main`, klasör `/docs`** seçin.
-2. `.github/workflows/update.yml` (`update-data`) her 6 saatte bir (`0 */6 * * *`) ve elle (**Actions → update-data → Run workflow**) çalışır. Testleri çalıştırır, `scanner.py`'yi koşar ve değişiklik varsa `docs/data.json` ile `docs/report.json` dosyalarını `veri güncellendi` mesajıyla commit eder. `dry_run` işaretliyse commit atılmaz.
+2. `.github/workflows/update.yml` (`update-data`) her 4 saatte bir (`17 */4 * * *`) ve elle (**Actions → update-data → Run workflow**) çalışır. Testleri çalıştırır, `scanner.py`'yi koşar ve değişiklik varsa `docs/data.json`, `docs/report.json` ve `docs/ledger.json` dosyalarını `veri güncellendi` mesajıyla commit eder. Aynı anda iki çalışma olmaz (`concurrency`); push reddedilirse uzak dalla birleştirip tekrar dener. Futures arşivi `actions/cache` ile önbelleklenir. `dry_run` işaretliyse commit atılmaz.
 3. Çıktılar yalnızca başarılı taramada güncellenir; hata olursa eski çıktı korunur.
 
 ## Bilinen sınırlılıklar
