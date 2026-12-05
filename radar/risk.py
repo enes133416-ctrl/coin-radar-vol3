@@ -21,15 +21,16 @@ def _num(x):
 def assess(last_features, df, book, monitoring, current_oi, cfg, quote_volume=None):
     """-> {score, level, reasons}. current_oi yalnızca arayüz bilgisidir; kurallarda oi_change24 kullanılır."""
     if not cfg.get("risk_filter_enabled", True):
-        return {"score": 0, "level": "düşük", "reasons": []}
+        return {"score": 0, "level": "düşük", "reasons": [], "missing": []}
     lf = last_features or {}
     score = 0
     reasons: list[str] = []
+    missing: list[str] = []  # eksik veri ihlal sayılmaz; arayüzde ayrı ve sönük gösterilir
 
     def check(val, field, cond, msg, pts=1):
         nonlocal score
         if val is None:
-            reasons.append(f"veri eksik: {field}")
+            missing.append(field)
         elif cond(val):
             score += pts
             reasons.append(msg)
@@ -54,7 +55,7 @@ def assess(last_features, df, book, monitoring, current_oi, cfg, quote_volume=No
     spread = _num((book or {}).get("spread"))
     bd, ad = _num((book or {}).get("bid_depth_usdt")), _num((book or {}).get("ask_depth_usdt"))
     if spread is None or bd is None or ad is None:
-        reasons.append("veri eksik: order book")
+        missing.append("order book")
     elif spread > cfg["risk_max_spread_pct"] or min(bd, ad) < cfg["risk_min_depth_usdt_per_side"]:
         score += 1
         reasons.append("İnce emir defteri")
@@ -81,7 +82,7 @@ def assess(last_features, df, book, monitoring, current_oi, cfg, quote_volume=No
         level = "orta"
     else:
         level = "düşük"
-    return {"score": int(score), "level": level, "reasons": reasons}
+    return {"score": int(score), "level": level, "reasons": reasons, "missing": missing}
 
 
 def pick(coins, side, cfg, k=None):
@@ -91,7 +92,12 @@ def pick(coins, side, cfg, k=None):
     pool = [c for c in coins if _num(c.get(key)) is not None]
     if cfg.get("risk_filter_enabled", True):
         pool = [c for c in pool if (c.get("risk") or {}).get("level") != "yüksek"]
-    if cfg.get("direction_filter_enabled", False):
+    if cfg.get("direction_filter_enabled", False) and cfg.get("direction_mode") == "balance":
+        # Yön modeli güvenilmez olduğunda: aday, kendi yönündeki hareket olasılığı ters yöndekinden
+        # yüksek olan coinlerdir (p_up > p_dn ya da p_dn > p_up).
+        other = "p_dn" if side == "up" else "p_up"
+        pool = [c for c in pool if _num(c.get(other)) is None or float(c[key]) > float(c[other])]
+    elif cfg.get("direction_filter_enabled", False):
         out = []
         for c in pool:
             d = _num(c.get("p_dir"))
@@ -109,8 +115,10 @@ def pick(coins, side, cfg, k=None):
 def summarize(coins):
     levels = Counter((c.get("risk") or {}).get("level", "düşük") for c in coins)
     reasons = Counter(r for c in coins for r in (c.get("risk") or {}).get("reasons", []))
+    missing = Counter(m for c in coins for m in (c.get("risk") or {}).get("missing", []))
     return {
         "levels": {k: int(levels.get(k, 0)) for k in ("düşük", "orta", "yüksek")},
         "top_reasons": [{"reason": r, "count": int(n)} for r, n in reasons.most_common(8)],
+        "missing": [{"field": m, "count": int(n)} for m, n in missing.most_common(8)],
         "eliminated_high": int(levels.get("yüksek", 0)),
     }

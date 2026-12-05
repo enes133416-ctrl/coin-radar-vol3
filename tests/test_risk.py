@@ -97,7 +97,8 @@ class RuleTests(unittest.TestCase):
         a["last_features"]["atr14"] = float("nan")
         r = run(a)
         self.assertEqual(r["score"], 0)
-        self.assertIn("veri eksik: atr14", r["reasons"])
+        self.assertIn("atr14", r["missing"])
+        self.assertNotIn("atr14", r["reasons"])
 
     def test_disabled(self):
         cfg = dict(CFG, risk_filter_enabled=False)
@@ -105,7 +106,7 @@ class RuleTests(unittest.TestCase):
         a["last_features"].update(atr14=0.5, ret24=2.0)
         a["monitoring"] = {"status": "warning"}
         r = run(a, cfg)
-        self.assertEqual(r, {"score": 0, "level": "düşük", "reasons": []})
+        self.assertEqual(r, {"score": 0, "level": "düşük", "reasons": [], "missing": []})
 
 
 def coin(sym, p_up, p_dn=0.1, p_dir=0.6, level="düşük"):
@@ -133,6 +134,13 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(up, ["EQ"])  # >= sınırı dahil; LOW ve None dışarıda; liste doldurulmaz
         dn = [c["symbol"] for c in risk.pick(coins, "dn", CFG)]
         self.assertEqual(dn, ["DN_EQ"])  # <= sınırı dahil
+
+    def test_direction_balance_mode(self):
+        cfg = dict(CFG, direction_mode="balance")
+        coins = [coin("UPPY", 0.5, p_dn=0.2, p_dir=0.5), coin("DNNY", 0.3, p_dn=0.6, p_dir=0.5),
+                 coin("EVEN", 0.4, p_dn=0.4, p_dir=0.5)]
+        self.assertEqual([c["symbol"] for c in risk.pick(coins, "up", cfg)], ["UPPY"])
+        self.assertEqual([c["symbol"] for c in risk.pick(coins, "dn", cfg)], ["DNNY"])
 
     def test_direction_filter_off(self):
         cfg = dict(CFG, direction_filter_enabled=False)

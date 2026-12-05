@@ -84,6 +84,71 @@ class FakeUniverse(Binance):
         return self.ex if "exchangeInfo" in path else self.tk
 
 
+class _Resp:
+    def __init__(self, status, body=None, content=b""):
+        self.status_code, self._body, self.content = status, body, content
+        self.text = str(body)
+
+    def json(self):
+        return self._body
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
+
+class _GeoSession:
+    """fapi -> 451; arşiv -> her gün için 5 dakikalık metrics zip'i."""
+
+    def __init__(self):
+        self.fapi_calls = 0
+
+    def get(self, url, params=None, timeout=None):
+        import io as _io
+        import zipfile as _zf
+        if "fapi" in url or "/futures/data" in url:
+            self.fapi_calls += 1
+            return _Resp(451, {"msg": "restricted"})
+        if "NOPE" in url:
+            return _Resp(404)
+        day = url.rsplit("-metrics-", 1)[1][:10]
+        rows = ["create_time,symbol,sum_open_interest,sum_open_interest_value,count_toptrader_long_short_ratio,"
+                "sum_toptrader_long_short_ratio,count_long_short_ratio,sum_taker_long_short_vol_ratio"]
+        for t in pd.date_range(day, periods=288, freq="5min"):
+            rows.append(f"{t:%Y-%m-%d %H:%M:%S},X,{100 + t.hour},1,2.0,1,1.5,1")
+        buf = _io.BytesIO()
+        with _zf.ZipFile(buf, "w") as z:
+            z.writestr("x.csv", "\n".join(rows))
+        return _Resp(200, content=buf.getvalue())
+
+
+class FuturesFallbackTests(unittest.TestCase):
+    def test_geo_block_switches_to_archive_once(self):
+        cfg = test_cfg(futures_archive_days=3, futures_archive_cache=None, request_delay_seconds=0)
+        sess = _GeoSession()
+        b = Binance(cfg, session=sess)
+        h = b.futures_history("AAAUSDT")
+        self.assertEqual(b.futures_source, "archive")
+        self.assertEqual(h["source"], "archive")
+        self.assertEqual(h["delay_hours"], 48)
+        self.assertEqual(len(h["oi"]), 3 * 24)  # yalnızca saat başı satırlar
+        self.assertEqual(h["global_ls"][0]["longShortRatio"], 1.5)
+        self.assertEqual(h["top_ls"][0]["longShortRatio"], 2.0)
+        calls = sess.fapi_calls
+        b.futures_history("BBBUSDT")
+        self.assertEqual(sess.fapi_calls, calls)  # engel bir kez görülünce canlı API tekrar denenmez
+        none = b.futures_history("NOPEUSDT")
+        self.assertEqual(none["oi"], [])
+
+    def test_archive_delay_applied(self):
+        df = make_df(200, start="2025-01-01")
+        oi = [{"timestamp": ms(t), "sumOpenInterest": str(i)} for i, t in enumerate(df.index)]
+        f = add_futures(features(df, df, CFG), {"oi": oi, "delay_hours": 48})
+        # kapanış zamanı t+1; 48 saat gecikmeyle t+1-48 anındaki değer -> indeks i-47
+        self.assertTrue(np.isnan(f["open_interest"].iloc[40]))
+        self.assertEqual(f["open_interest"].iloc[100], 53)
+
+
 class UniverseTests(unittest.TestCase):
     def setUp(self):
         syms, tick = [], []
@@ -353,21 +418,37 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(done[0]["result"], "asagi")
         self.assertIs(done[0]["hit"], False)
 
-    def test_incomplete_kept_and_stale_dropped(self):
+    def test_incomplete_kept_and_stale_marked_no_data(self):
         short = self.df(10)
         done, keep = scanner.resolve([self.rec()], {"AAA": short}, self.T0 + 10 * H1, CFG)
         self.assertEqual((done, len(keep)), ([], 1))
+        # Eskiden sessizce siliniyordu; artık deftere "veri_yok" olarak yazılır.
         done, keep = scanner.resolve([self.rec()], {"AAA": short}, self.T0 + 100 * H1, CFG)
-        self.assertEqual((done, keep), ([], []))
+        self.assertEqual(keep, [])
+        self.assertEqual((done[0]["result"], done[0]["hit"]), ("veri_yok", None))
         done, keep = scanner.resolve([self.rec()], {}, self.T0 + 30 * H1, CFG)
         self.assertEqual((done, len(keep)), ([], 1))
+
+    def test_missing_coin_fetched(self):
+        df = self.df()
+        df.iloc[3, df.columns.get_loc("l")] = 89
+        calls = []
+
+        def fetch(sym):
+            calls.append(sym)
+            return df
+
+        done, keep = scanner.resolve([self.rec("dn")], {}, self.T0 + 30 * H1, CFG, fetch=fetch)
+        self.assertEqual(calls, ["AAA"])
+        self.assertEqual((done[0]["result"], done[0]["hit"], done[0]["hit_hours"]), ("asagi", True, 4))
+        self.assertAlmostEqual(done[0]["close_ret"], 0.0)
 
 
 class SummaryTests(unittest.TestCase):
     def test_zero_records(self):
         s = scanner.results_summary([])
         self.assertEqual(s["total"], 0)
-        self.assertEqual(s["up"], {"n": 0, "hits": 0, "rate": None})
+        self.assertEqual((s["up"]["n"], s["up"]["hits"], s["up"]["rate"]), (0, 0, None))
         self.assertIsNone(s["dn"]["rate"])
         self.assertIsNone(s["avg_max_up"])
         self.assertEqual(s["daily"], [])

@@ -2,7 +2,8 @@ name: update-data
 
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    # Her 4 saatte bir; saat başı yoğunluğundan kaçınmak için :17'de.
+    - cron: "17 */4 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -13,9 +14,15 @@ on:
 permissions:
   contents: write
 
+# Aynı anda iki tarama defteri (ledger.json) ezmesin.
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -26,6 +33,14 @@ jobs:
 
       - name: Bağımlılıkları kur
         run: pip install -r requirements.txt
+
+      # data.binance.vision futures arşivi önbelleği: her taramada yalnızca yeni günler indirilir.
+      - name: Futures arşiv önbelleği
+        uses: actions/cache@v4
+        with:
+          path: .cache/futures-archive
+          key: futures-archive-${{ github.run_id }}
+          restore-keys: futures-archive-
 
       - name: Python testleri
         run: python -m unittest discover -s tests -v
@@ -41,10 +56,15 @@ jobs:
         run: |
           git config user.name "coin-radar-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add docs/data.json docs/report.json
+          git add docs/data.json docs/report.json docs/ledger.json
           if git diff --cached --quiet; then
             echo "Değişiklik yok, commit oluşturulmadı."
-          else
-            git commit -m "veri güncellendi"
-            git push
+            exit 0
           fi
+          git commit -m "veri güncellendi"
+          for i in 1 2 3; do
+            if git push; then exit 0; fi
+            echo "Push reddedildi, uzak dalla birleştirilip tekrar denenecek ($i)"
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" || { git rebase --abort; exit 1; }
+          done
+          exit 1

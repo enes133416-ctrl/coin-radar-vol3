@@ -3,171 +3,337 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>Coin Radar</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23111721' stroke='%2320b2aa' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%2320b2aa' stroke-opacity='.5' stroke-width='2'/%3E%3Cpath d='M16 16 L27 9' stroke='%2320b2aa' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eef1f5;--ink:#14202e;--mute:#5d6b7c;--line:#d5dbe3;--card:#fff;--up:#0b7a6b;--dn:#c2365a;--upbg:#dff1ee;--dnbg:#f8e1e7}
-@media (prefers-color-scheme:dark){:root{--bg:#10161d;--ink:#e7ecf2;--mute:#92a0b1;--line:#27313d;--card:#17202a;--up:#3ecfb8;--dn:#ff7b9c;--upbg:#12332f;--dnbg:#3b1a25}}
+/* ---------- Tema: koyu varsayılan, açık tema ayrı seçilmiş tonlar (otomatik ters çevirme değil) ---------- */
+:root{
+  color-scheme:dark;
+  --bg:#0a0e14;--surface:#111721;--surface-2:#161e2a;--surface-3:#1c2533;--line:#222d3b;--line-2:#2c394a;
+  --ink:#e8edf4;--ink-2:#b9c3d0;--mute:#8592a3;--faint:#5c6878;
+  --accent:#7aa2ff;--accent-bg:rgba(122,162,255,.12);
+  --up:#20b2aa;--dn:#ef5b5b;--up-bg:rgba(32,178,170,.13);--dn-bg:rgba(239,91,91,.13);
+  --warn:#f2b54a;--warn-bg:rgba(242,181,74,.13);
+  --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 8px 24px rgba(0,0,0,.25);
+  --radius:14px;
+}
+@media (prefers-color-scheme:light){
+  :root:where(:not([data-theme="dark"])){
+    color-scheme:light;
+    --bg:#f4f6f9;--surface:#ffffff;--surface-2:#f7f8fa;--surface-3:#eef1f5;--line:#e3e7ed;--line-2:#d3d9e2;
+    --ink:#0f1722;--ink-2:#2f3b4b;--mute:#5d6979;--faint:#8a95a5;
+    --accent:#3b5bdb;--accent-bg:rgba(59,91,219,.09);
+    --up:#008c82;--dn:#d9465f;--up-bg:rgba(0,140,130,.09);--dn-bg:rgba(217,70,95,.09);
+    --warn:#a8650b;--warn-bg:rgba(242,170,40,.14);
+    --shadow:0 1px 2px rgba(16,24,40,.05),0 4px 14px rgba(16,24,40,.04);
+  }
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f4f6f9;--surface:#ffffff;--surface-2:#f7f8fa;--surface-3:#eef1f5;--line:#e3e7ed;--line-2:#d3d9e2;
+  --ink:#0f1722;--ink-2:#2f3b4b;--mute:#5d6979;--faint:#8a95a5;
+  --accent:#3b5bdb;--accent-bg:rgba(59,91,219,.09);
+  --up:#008c82;--dn:#d9465f;--up-bg:rgba(0,140,130,.09);--dn-bg:rgba(217,70,95,.09);
+  --warn:#a8650b;--warn-bg:rgba(242,170,40,.14);
+  --shadow:0 1px 2px rgba(16,24,40,.05),0 4px 14px rgba(16,24,40,.04);
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.45}
-main{max-width:1180px;margin:0 auto;padding:20px 14px 60px}
-h1{font-size:clamp(38px,7vw,64px);font-weight:800;letter-spacing:-.04em;margin:0;line-height:1}
-h2{font-size:18px;margin:0 0 8px;letter-spacing:-.01em}
-h3{font-size:15px;margin:14px 0 6px}
-.sub{color:var(--mute);margin:6px 0 12px}
-.warn{background:var(--dnbg);color:var(--dn);border:1px solid var(--dn);border-radius:10px;padding:10px 14px;font-weight:700}
-.err{background:var(--dnbg);color:var(--dn);border-radius:10px;padding:10px 14px;margin-top:10px;font-weight:600}
-.note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;color:var(--mute);font-size:14px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:16px 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.card .k{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
-.card .v{font-size:22px;font-weight:800;letter-spacing:-.02em}
-.card .s{color:var(--mute);font-size:12px}
-.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:14px}
-.tab{background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);font:inherit;font-weight:700;padding:10px 14px;cursor:pointer}
-.tab.on{color:var(--ink);border-color:var(--ink)}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.5;font-feature-settings:"cv11","ss01";-webkit-font-smoothing:antialiased}
+.num,td,.v,.prob,.big{font-variant-numeric:tabular-nums}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+main{max-width:1240px;margin:0 auto;padding:18px 16px 64px}
+h2{font-size:16px;font-weight:700;margin:0 0 10px;letter-spacing:-.01em}
+h3{font-size:13px;font-weight:600;margin:18px 0 8px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em}
+.mute{color:var(--mute)}.faint{color:var(--faint)}
+.pos{color:var(--up)}.neg{color:var(--dn)}
+
+/* ---------- Üst bar ---------- */
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:6px 0 14px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand svg{flex:none}
+.brand b{font-size:20px;font-weight:800;letter-spacing:-.03em}
+.brand span{display:block;font-size:12px;color:var(--mute);font-weight:500;letter-spacing:0}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 11px;font-size:12px;color:var(--ink-2);white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--up);box-shadow:0 0 0 3px var(--up-bg)}
+.dot.old{background:var(--warn);box-shadow:0 0 0 3px var(--warn-bg)}
+.iconbtn{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);cursor:pointer}
+.iconbtn:hover{border-color:var(--line-2);color:var(--ink)}
+.disclaimer{display:flex;gap:10px;align-items:flex-start;background:var(--warn-bg);color:var(--ink-2);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);border-radius:12px;padding:9px 13px;font-size:13px}
+.disclaimer b{color:var(--warn)}
+#notice:empty{display:none}
+.err{background:var(--dn-bg);color:var(--dn);border:1px solid color-mix(in srgb,var(--dn) 35%,transparent);border-radius:12px;padding:10px 14px;margin-top:10px;font-weight:600}
+.info{background:var(--accent-bg);color:var(--ink-2);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);border-radius:12px;padding:10px 14px;margin-top:10px;font-size:13px}
+
+/* ---------- KPI kartları ---------- */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:13px 15px;box-shadow:var(--shadow)}
+.card .k{color:var(--mute);font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.card .v{font-size:23px;font-weight:700;letter-spacing:-.02em;margin-top:3px;line-height:1.2}
+.card .s{color:var(--mute);font-size:12px;margin-top:2px}
+.card .v small{font-size:13px;font-weight:600;color:var(--mute);margin-left:4px}
+
+/* ---------- Sekmeler ---------- */
+.tabs{display:flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px;margin:6px 0 16px;overflow-x:auto;scrollbar-width:none}
+.tab{flex:1 0 auto;background:none;border:0;border-radius:9px;color:var(--mute);font:inherit;font-weight:600;padding:8px 14px;cursor:pointer;white-space:nowrap}
+.tab:hover{color:var(--ink)}
+.tab.on{background:var(--surface-3);color:var(--ink);box-shadow:0 0 0 1px var(--line-2) inset}
+.tab .cnt{font-size:11px;font-weight:700;color:var(--mute);background:var(--surface-2);border-radius:999px;padding:1px 7px;margin-left:6px}
 .panel[hidden]{display:none}
-.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
-input[type=search],select{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
-label.chk{display:flex;gap:6px;align-items:center;color:var(--mute);cursor:pointer}
-button.btn{font:inherit;font-weight:700;background:var(--ink);color:var(--bg);border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
-button.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media (max-width:860px){.cols{grid-template-columns:1fr}}
-.colhead{font-weight:800;padding:6px 2px;display:flex;justify-content:space-between;align-items:baseline}
-.colhead.up{color:var(--up)}.colhead.dn{color:var(--dn)}
-.row{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer}
-.row:hover{border-color:var(--mute)}
-.r1{display:flex;align-items:center;gap:8px}
-.r2{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;color:var(--mute);font-size:12px;margin-top:4px}
-.sym{min-width:64px}
-.star{background:none;border:0;font-size:18px;color:var(--mute);cursor:pointer;padding:0 2px}.star.on{color:#e0a800}
-.meter{position:relative;flex:1;height:10px;background:var(--line);border-radius:6px;overflow:visible}
-.meter .bar{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+
+/* ---------- Kontroller ---------- */
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.search{position:relative;flex:1 1 220px;max-width:320px}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--faint)}
+input[type=search],select{font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 11px;outline:none}
+input[type=search]{width:100%;padding-left:32px}
+input[type=search]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
+.chk{display:inline-flex;gap:7px;align-items:center;color:var(--ink-2);cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 11px;user-select:none}
+.chk input{accent-color:var(--accent);margin:0}
+.btn{font:inherit;font-weight:600;background:var(--ink);color:var(--bg);border:1px solid var(--ink);border-radius:10px;padding:7px 14px;cursor:pointer;white-space:nowrap}
+.btn:hover{opacity:.9}
+.btn.alt{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.btn.alt:hover{border-color:var(--line-2)}
+.btn.ghost{background:none;border-color:transparent;color:var(--mute)}
+.spacer{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{font:inherit;font-weight:600;font-size:13px;background:none;border:0;color:var(--mute);padding:6px 11px;cursor:pointer}
+.seg button.on{background:var(--surface-3);color:var(--ink)}
+
+/* ---------- Tahmin listeleri ---------- */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:900px){.cols{grid-template-columns:1fr}}
+.colhead{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 10px}
+.colhead .t{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.arrow{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;font-size:11px}
+.arrow.up{background:var(--up-bg);color:var(--up)}.arrow.dn{background:var(--dn-bg);color:var(--dn)}
+.list{display:flex;flex-direction:column;gap:6px}
+.row{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 12px;cursor:pointer;transition:border-color .12s,background .12s}
+.row:hover{border-color:var(--line-2);background:var(--surface-2)}
+.row.picked{box-shadow:inset 3px 0 0 var(--side)}
+.r1{display:flex;align-items:center;gap:10px}
+.r2{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:center;color:var(--mute);font-size:12px;margin-top:5px;padding-left:30px}
+.sym{min-width:72px;font-weight:700;font-size:14.5px;letter-spacing:-.01em}
+.star{background:none;border:0;font-size:17px;line-height:1;color:var(--faint);cursor:pointer;padding:0 2px;width:20px}
+.star.on{color:var(--warn)}
+.meter{position:relative;flex:1;height:8px;background:var(--surface-3);border-radius:999px;min-width:60px}
+.meter .bar{position:absolute;left:0;top:0;bottom:0;border-radius:999px}
 .meter .bar.up{background:var(--up)}.meter .bar.dn{background:var(--dn)}
-.meter .tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.7}
-.prob{min-width:52px;text-align:right}.prob.up,.pos{color:var(--up)}.prob.dn,.neg{color:var(--dn)}
-.rb{border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;cursor:help}
-.r-low{background:var(--upbg);color:var(--up)}.r-mid{background:#fff1cc;color:#8a6100}.r-high{background:var(--dnbg);color:var(--dn)}
-@media (prefers-color-scheme:dark){.r-mid{background:#3b3114;color:#f0c14d}}
-.badge{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700;background:var(--line);color:var(--mute);white-space:nowrap}
-.badge.hit{background:var(--upbg);color:var(--up)}.badge.miss{background:var(--dnbg);color:var(--dn)}.badge.amb{background:#fff1cc;color:#8a6100}
-@media (prefers-color-scheme:dark){.badge.amb{background:#3b3114;color:#f0c14d}}
-.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.meter .tick{position:absolute;top:-4px;bottom:-4px;width:2px;border-radius:1px;background:var(--ink-2);opacity:.55}
+.prob{min-width:54px;text-align:right;font-weight:700;font-size:15px}
+.lift{min-width:44px;text-align:right;font-size:12px;font-weight:600;color:var(--mute)}
+.tag{display:inline-flex;align-items:center;gap:4px;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:600;white-space:nowrap;background:var(--surface-3);color:var(--ink-2)}
+.tag.track{background:var(--accent-bg);color:var(--accent)}
+.rb{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;cursor:help;white-space:nowrap}
+.rb i{width:7px;height:7px;border-radius:50%}
+.r-low i{background:var(--up)}.r-mid i{background:var(--warn)}.r-high i{background:var(--dn)}
+.r-low{color:var(--mute)}.r-mid{color:var(--warn)}.r-high{color:var(--dn)}
+.more{display:block;width:100%;margin-top:4px}
+.empty{background:var(--surface);border:1px dashed var(--line-2);border-radius:12px;padding:18px;text-align:center;color:var(--mute)}
+.note{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin:0 0 14px;color:var(--mute);font-size:13px}
+.note b{color:var(--ink-2)}
+details.note summary{cursor:pointer;color:var(--ink-2);font-weight:600}
+details.note[open] summary{margin-bottom:6px}
+
+/* ---------- Rozetler ---------- */
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:7px;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--surface-3);color:var(--mute)}
+.badge.hit{background:var(--up-bg);color:var(--up)}
+.badge.miss{background:var(--dn-bg);color:var(--dn)}
+.badge.amb{background:var(--warn-bg);color:var(--warn)}
+.badge.wait{background:var(--accent-bg);color:var(--accent)}
+.side{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.side.up{color:var(--up)}.side.dn{color:var(--dn)}
+
+/* ---------- Tablolar ---------- */
+.tw{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
 table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
-th{color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
-tr.pend td{color:var(--mute);opacity:.8}
-.mute{color:var(--mute)}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
-.ibar{display:flex;align-items:center;gap:8px;margin:3px 0;font-size:13px}
-.ibar .n{width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ibar .t{flex:1;height:8px;background:var(--line);border-radius:5px}
-.ibar .t i{display:block;height:100%;background:var(--ink);border-radius:5px}
-dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:760px;width:94vw;padding:18px;max-height:90vh;overflow:auto}
-dialog::backdrop{background:rgba(0,0,0,.5)}
-.big{font-size:34px;font-weight:800;letter-spacing:-.03em}
-.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 14px}
-.kv div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:3px 0;font-size:13px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:var(--surface-2)}
+th{color:var(--mute);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;background:var(--surface-2);position:sticky;top:0}
+td.r,th.r{text-align:right}
+tr.pend td{color:var(--mute)}
+.progress{position:relative;width:70px;height:5px;border-radius:999px;background:var(--surface-3);display:inline-block;vertical-align:middle;margin-right:6px}
+.progress i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--accent)}
+.pager{display:flex;justify-content:center;gap:8px;align-items:center;margin:10px 0}
+
+/* ---------- Grafikler ---------- */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .gl{stroke:var(--line);stroke-width:1}
+.chart .ax{fill:var(--mute);font-size:11px}
+.chart .diag{stroke:var(--faint);stroke-width:1.5;stroke-dasharray:4 4;fill:none}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin:0 0 8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.legend i.l{height:2px;width:14px;border-radius:1px}
+.tip{position:fixed;z-index:50;pointer-events:none;background:var(--surface-3);color:var(--ink);border:1px solid var(--line-2);border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:260px;opacity:0;transition:opacity .08s}
+.tip.on{opacity:1}
+.ibar{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12.5px}
+.ibar .n{width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2)}
+.ibar .t{flex:1;height:6px;background:var(--surface-3);border-radius:999px}
+.ibar .t i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.ibar .w{width:48px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+
+/* ---------- Detay penceresi ---------- */
+dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line-2);border-radius:18px;max-width:820px;width:94vw;padding:0;max-height:90vh;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+dialog::backdrop{background:rgba(5,8,12,.6);backdrop-filter:blur(3px)}
+.dlg-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:14px 18px;background:var(--surface);border-bottom:1px solid var(--line)}
+.dlg-head h2{margin:0;font-size:19px}
+#dlg-body{padding:6px 18px 20px}
+.big{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.15}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 16px}
+.kv div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:5px 0;font-size:12.5px}
 .kv span:first-child{color:var(--mute)}
-.cb{display:flex;align-items:center;gap:8px;font-size:12px;margin:3px 0}
-.cbn{width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cbt{position:relative;flex:1;height:10px;background:var(--line);border-radius:5px}
-.cbt::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--mute)}
-.cbt i{position:absolute;top:0;bottom:0}.cbt i.up{background:var(--up)}.cbt i.dn{background:var(--dn)}
-.cbv{width:56px;text-align:right}
+.cb{display:flex;align-items:center;gap:8px;font-size:12px;margin:4px 0}
+.cbn{width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2)}
+.cbt{position:relative;flex:1;height:8px;background:var(--surface-3);border-radius:4px}
+.cbt::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--faint)}
+.cbt i{position:absolute;top:0;bottom:0;border-radius:4px}.cbt i.up{background:var(--up)}.cbt i.dn{background:var(--dn)}
+.cbv{width:56px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+ul.reasons{margin:6px 0;padding-left:18px}
 svg.sp{display:block}
-footer{margin-top:30px;color:var(--mute);font-size:12px}
+footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);color:var(--faint);font-size:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#dlg .grid3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+@media (max-width:600px){
+  main{padding:12px 10px 50px}
+  .stats{grid-template-columns:1fr 1fr;gap:8px}
+  .stats .card{padding:10px 12px}
+  .stats .card .s{font-size:11px}
+  .top .brand span{display:none}
+  .top{flex-wrap:nowrap;gap:8px}
+  .brand b{font-size:18px}
+  .pill{font-size:11px;padding:4px 9px}
+  .tab{padding:8px 10px}
+  .r2{padding-left:0}
+  .lift{display:none}
+  .card .v{font-size:20px}
+}
+@media (forced-colors:active){.meter .bar,.ibar .t i{background:CanvasText}}
 </style>
 </head>
 <body>
 <main>
-<header>
-  <h1>Coin Radar</h1>
-  <p class="sub">Binance USDT spot paritelerinde 24 saat içinde ±%10 eşiğine ilk temas olasılığı (p_up, p_dn) ve hareket olursa yön skoru (p_dir).</p>
-  <div class="warn">⚠ Model oynaklığı tahmin etmede yönden daha iyidir. Yatırım tavsiyesi değildir.</div>
-  <div id="notice"></div>
+<header class="top">
+  <div class="brand">
+    <svg width="38" height="38" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="var(--surface)" stroke="var(--up)" stroke-width="1.6"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="var(--up)" stroke-opacity=".35" stroke-width="1.4"/><circle cx="16" cy="16" r="3" fill="none" stroke="var(--up)" stroke-opacity=".35" stroke-width="1.2"/><path d="M16 16 L26.5 9.5" stroke="var(--up)" stroke-width="2.2" stroke-linecap="round"/><circle cx="22" cy="21" r="1.8" fill="var(--dn)"/><circle cx="10.5" cy="11" r="1.5" fill="var(--up)"/></svg>
+    <div><b>Coin Radar</b><span>Binance USDT · 24 saatte ±%10 hareket olasılığı</span></div>
+  </div>
+  <span class="pill" id="fresh"><i class="dot"></i><span>Yükleniyor…</span></span>
+  <button class="iconbtn" id="theme" title="Tema değiştir" aria-label="Tema değiştir"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
 </header>
+<div class="disclaimer"><b>⚠</b><div><b>Yatırım tavsiyesi değildir.</b> Model oynaklığı (hareket olup olmayacağını) tahmin etmede yönden daha iyidir. Olasılıklar kalibre edilmiştir ama garanti değildir.</div></div>
+<div id="notice"></div>
 
 <section id="stats" class="stats"></section>
 
-<nav id="tabs" class="tabs">
+<nav id="tabs" class="tabs" role="tablist">
   <button class="tab on" data-tab="predictions">Tahminler</button>
-  <button class="tab" data-tab="results">Sonuçlar</button>
-  <button class="tab" data-tab="prices">Fiyat kayıtları</button>
-  <button class="tab" data-tab="track">Takip</button>
+  <button class="tab" data-tab="results">Performans <span class="cnt" id="cnt-results">0</span></button>
+  <button class="tab" data-tab="prices">Fiyat kayıtları <span class="cnt" id="cnt-prices">0</span></button>
   <button class="tab" data-tab="model">Model</button>
 </nav>
 
+<!-- ======================= TAHMİNLER ======================= -->
 <section id="tab-predictions" class="panel">
-  <div class="note"><b>Hareket olasılığı (p_up/p_dn)</b> 24 saat içinde ilgili eşiğe, ters eşikten önce ulaşılıp ulaşılmayacağını anlatır; yani hareketin olup olmayacağını. <b>Yön skoru (p_dir)</b> ise bir hareket olursa yönünü anlatır: &gt;0,5 yukarı, &lt;0,5 aşağı eğilim. İkisi farklı sorulardır. Tüm olasılıklar kalibre edilmiştir.</div>
+  <details class="note"><summary>Bu sayılar ne anlatıyor?</summary>
+    <b>Hareket olasılığı</b> (yükseliş/düşüş yüzdesi): 24 saat içinde +%10 (veya −%10) eşiğine, ters eşikten <i>önce</i> ulaşılma olasılığı. Çubuktaki dikey çizgi <b>baz oranı</b> (tüm coinlerin ortalaması) gösterir; sağdaki <b>×</b> değeri olasılığın baz orana göre kaç kat olduğudur.
+    <b>Yön eğilimi</b>: hareket olursa yukarı mı aşağı mı; yön modeli zayıfsa p_up/p_dn dengesinden hesaplanır.
+    Sol kenarı renkli satırlar takip defterine alınan adaylardır (risk ve yön filtresinden geçen ilk adaylar).
+  </details>
   <div class="controls">
-    <input type="search" id="q" placeholder="Coin ara (ör. BTC)">
-    <select id="sort">
+    <label class="search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Coin ara (ör. BTC)" aria-label="Coin ara"></label>
+    <select id="sort" aria-label="Sıralama">
       <option value="prob">Sırala: olasılık</option>
-      <option value="z">Sırala: vol_zscore</option>
+      <option value="lift">Sırala: baz orana göre kat</option>
+      <option value="z">Sırala: oynaklık z-skoru</option>
       <option value="vol">Sırala: hacim</option>
       <option value="chg">Sırala: 24s değişim</option>
     </select>
-    <label class="chk"><input type="checkbox" id="fav-only"> Sadece favoriler</label>
+    <label class="chk"><input type="checkbox" id="fav-only"> ★ Favoriler</label>
+    <label class="chk"><input type="checkbox" id="picked-only"> Yalnızca takip adayları</label>
     <label class="chk"><input type="checkbox" id="hide-risk" checked> Riskli coinleri gizle</label>
     <span class="mute" id="hidden-count"></span>
   </div>
   <div class="cols">
-    <div><div class="colhead up"><span>Yükseliş adayları</span><span class="mute" id="count-up"></span></div><div id="list-up"></div></div>
-    <div><div class="colhead dn"><span>Düşüş adayları</span><span class="mute" id="count-dn"></span></div><div id="list-dn"></div></div>
+    <div><div class="colhead"><span class="t"><span class="arrow up">▲</span>Yükseliş adayları</span><span class="mute" id="count-up"></span></div><div class="list" id="list-up"></div></div>
+    <div><div class="colhead"><span class="t"><span class="arrow dn">▼</span>Düşüş adayları</span><span class="mute" id="count-dn"></span></div><div class="list" id="list-dn"></div></div>
   </div>
 </section>
 
+<!-- ======================= PERFORMANS (kayıt defteri) ======================= -->
 <section id="tab-results" class="panel" hidden>
-  <p class="note">Yüzdeler referans fiyata göre, 24 saatlik mumların high/low değerlerinden hesaplanır; komisyon ve kayma içermez.</p>
   <div id="res-cards" class="stats"></div>
-  <div class="controls"><select id="res-filter"><option value="all">Hepsi</option><option value="up">Yükseliş</option><option value="dn">Düşüş</option></select></div>
-  <div class="tw"><table><thead><tr><th>Tahmin zamanı</th><th>Coin</th><th>Yön</th><th>Başlangıç (referans) fiyatı</th><th>24s içinde en yüksek %</th><th>24s içinde en düşük %</th><th id="res-target-h">Hedef (±%10)</th></tr></thead><tbody id="res-table"></tbody></table></div>
-  <h3>Günlük özet</h3>
-  <div class="tw"><table><thead><tr><th>Tarih</th><th>Tahmin sayısı</th><th>Tutan</th><th>İsabet %</th></tr></thead><tbody id="res-daily"></tbody></table></div>
-</section>
-
-<section id="tab-prices" class="panel" hidden>
-  <div class="note">Fiyat kayıtları, kayıt anındaki Binance anlık USDT fiyatını ve sonraki 24 saatte görülen en yüksek/en düşük değerleri gösterir. Değerler <b>tamamlanmış 1 dakikalık mumlardan</b> hesaplanır; kayıt anını içeren kısmi dakika dışarıda bırakılır. Yüzdeler teoriktir, komisyon ve kayma içermez. "Otomatik" kayıtlar sunucudan, "Bu tarayıcı" kayıtları bu cihazın localStorage alanından gelir (en fazla 400 kayıt).</div>
+  <div class="grid2">
+    <div class="card"><h2>Günlük isabet</h2><div id="res-chart" class="chart"></div></div>
+    <div class="card"><h2>Canlı kalibrasyon</h2><p class="mute" style="margin:-4px 0 8px;font-size:12.5px">Tahmin edilen olasılık ile gerçekleşen oran (en az 5 kayıtlı aralıklar). Kesikli çizgiye yakınlık = dürüst olasılık. Kayıt sayısı arttıkça anlam kazanır.</p><div id="res-calib" class="chart"></div></div>
+  </div>
+  <h3>Kayıt defteri</h3>
   <div class="controls">
-    <button class="btn" id="ph-save">Yükseliş adaylarını şimdi kaydet</button>
+    <label class="search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="res-q" placeholder="Coin ara" aria-label="Kayıtlarda coin ara"></label>
+    <select id="res-filter" aria-label="Yön"><option value="all">Tüm yönler</option><option value="up">▲ Yükseliş</option><option value="dn">▼ Düşüş</option></select>
+    <select id="res-status" aria-label="Durum"><option value="all">Tüm durumlar</option><option value="pending">Bekleyen</option><option value="hit">Tuttu</option><option value="miss">Tutmadı</option><option value="other">Belirsiz / veri yok</option></select>
+    <span class="spacer"></span>
+    <button class="btn alt" id="res-csv">CSV indir</button>
+  </div>
+  <div class="tw"><table><thead><tr><th>Tahmin zamanı</th><th>Coin</th><th>Yön</th><th class="r">Olasılık</th><th class="r">Referans fiyat</th><th class="r">24s en yüksek</th><th class="r">24s en düşük</th><th class="r">24s kapanış</th><th id="res-target-h">Hedef (±%10)</th></tr></thead><tbody id="res-table"></tbody></table></div>
+  <div class="pager" id="res-pager"></div>
+  <details class="note" style="margin-top:14px"><summary>Günlük özet tablosu</summary>
+    <div class="tw" style="margin-top:8px"><table><thead><tr><th>Tarih</th><th class="r">Sonuçlanan</th><th class="r">Tutan</th><th class="r">İsabet</th><th class="r">▲ Yükseliş</th><th class="r">▼ Düşüş</th></tr></thead><tbody id="res-daily"></tbody></table></div>
+  </details>
+  <details class="note"><summary>Kayıtlar nasıl tutuluyor?</summary>
+    Her taramada her yönden ilk adaylar (risk ve yön filtresinden geçenler) deftere yazılır; yeterli aday yoksa liste doldurulmaz. Aynı coin ve yön için 24 saatlik penceresi açık bir kayıt varsa yenisi eklenmez (aynı hareket iki kez sayılmasın). Referans fiyat, yayından sonraki ilk tam saatlik mumun açılışıdır. Sonuç <b>ilk temas</b> kuralıyla belirlenir: önce hangi eşiğe değildiyse o. Aynı saatlik mumda iki eşik birden görülürse sıra bilinemez ("belirsiz"). Coin verisi 72 saat içinde alınamazsa kayıt silinmez, "veri yok" olarak işaretlenir. Yüzdeler komisyon ve kayma içermez.
+  </details>
+</section>
+
+<!-- ======================= FİYAT KAYITLARI ======================= -->
+<section id="tab-prices" class="panel" hidden>
+  <div class="note">Kayıt anındaki Binance anlık fiyatı ve sonraki 24 saatte görülen en yüksek/en düşük değer. Değerler <b>tamamlanmış 1 dakikalık mumlardan</b> hesaplanır (kısmi dakika hariç). <b>Otomatik</b> kayıtlar sunucudan gelir ve herkes için aynıdır; <b>Bu tarayıcı</b> kayıtları yalnızca bu cihazda saklanır.</div>
+  <div class="controls">
+    <button class="btn" id="ph-save">Adayları şimdi kaydet</button>
     <button class="btn alt" id="ph-refresh">Sonuçları yenile</button>
+    <div class="seg" id="ph-src"><button data-v="all" class="on">Hepsi</button><button data-v="auto">Otomatik</button><button data-v="me">Bu tarayıcı</button></div>
     <span class="mute" id="ph-msg"></span>
+    <span class="spacer"></span>
+    <button class="btn alt" id="ph-csv">CSV indir</button>
+    <button class="btn ghost" id="ph-clear" title="Bu tarayıcıdaki kayıtları sil">Kayıtlarımı temizle</button>
   </div>
-  <div class="tw"><table><thead><tr><th>Kayıt zamanı</th><th>Kaynak</th><th>Coin</th><th>Olasılık</th><th>Kayıt fiyatı</th><th>En yüksek</th><th>Yüksekte değişim</th><th>En düşük</th><th>Düşükte değişim</th><th>Durum / veri zamanı</th></tr></thead><tbody id="ph-table"></tbody></table></div>
+  <div class="tw"><table><thead><tr><th>Kayıt zamanı</th><th>Kaynak</th><th>Coin</th><th>Yön</th><th class="r">Olasılık</th><th class="r">Kayıt fiyatı</th><th class="r">En yüksek</th><th class="r">En düşük</th><th>Hedef</th><th>Durum</th></tr></thead><tbody id="ph-table"></tbody></table></div>
+  <div class="pager" id="ph-pager"></div>
 </section>
 
-<section id="tab-track" class="panel" hidden>
-  <div id="track-cards" class="stats"></div>
-  <div class="note">Her güncellemede her yönden ilk 10 tahmin (risk ve yön filtresinden geçenler) kaydedilir. Yeterli aday yoksa liste kasıtlı olarak eksik bırakılır, doldurulmaz. Sonuçlar 24 saatlik horizon sonunda güncellenir. Referans fiyat, yayından sonraki ilk tam saatlik mumun açılışıdır.</div>
-  <div class="tw"><table><thead><tr><th>Zaman</th><th>Coin</th><th>Yön</th><th>Skor</th><th>Yön skoru</th><th>Fiyat</th><th>max_up</th><th>max_dn</th><th>Sonuç</th></tr></thead><tbody id="track-table"></tbody></table></div>
-</section>
-
+<!-- ======================= MODEL ======================= -->
 <section id="tab-model" class="panel" hidden>
-  <div class="card" id="model-box">
-    <h2>Model nasıl karar veriyor?</h2>
-    <ul>
-      <li><b>İlk temas:</b> Her saat için +%10 ve −%10 eşiklerinden 24 saat içinde hangisine önce ulaşıldığı etiketlenir. Aynı saatlik mumda iki eşik de görülürse sıra bilinemez; bu örnekler etiketsiz (belirsiz) bırakılır.</li>
-      <li><b>Purge ve walk-forward:</b> Eğitim, kalibrasyon ve test dönemleri arasında en az 24 saat boşluk vardır. Doğrulama, zamanda ileri doğru ardışık bloklarla yapılır.</li>
-      <li><b>Isotonic calibration:</b> Ham model skoru ayrı bir kalibrasyon döneminde olasılığa çevrilir; arayüz yalnızca kalibre olasılıkları gösterir.</li>
-      <li><b>Yön modeli (p_dir):</b> Yalnızca bir yönün gerçekleştiği örneklerle eğitilir; "hareket olursa yukarı mı aşağı mı" sorusunu yanıtlar. Yetersiz veri varsa boştur.</li>
-      <li><b>Risk filtresi:</b> Fitil atan, aşırı oynak, ince defterli coinleri takip/öneri listelerinden uzak tutar. Kural tabanlıdır; <b>tasfiye olmayacağını garanti etmez</b>, tarihsel likidasyon verisi yoktur. Model eğitimini etkilemez.</li>
-      <li><b>Sınırlar:</b> Güncel evren seçimi survivorship bias yaratır; order book yalnızca güncel snapshot'tır ve eğitimde kullanılmaz; cross-sectional özellikler (rank_ret24, rank_volx, breadth24) coin sayısı değiştikçe tutarsız olabilir.</li>
-    </ul>
-    <p>Ayrıntılar: <a href="report.json">report.json</a></p>
-  </div>
+  <div id="model-src"></div>
   <div id="model-metrics"></div>
+  <div class="card" style="margin-top:12px"><h2>Kalibrasyon (walk-forward test)</h2><div id="model-calib-chart" class="chart"></div><div id="model-calib"></div></div>
   <div id="model-importance"></div>
-  <div id="model-calib"></div>
+  <div class="card" id="model-box" style="margin-top:12px">
+    <h2>Model nasıl karar veriyor?</h2>
+    <ul style="margin:0;padding-left:18px;color:var(--ink-2)">
+      <li><b>İlk temas:</b> Her saat için +%10 ve −%10 eşiklerinden 24 saat içinde hangisine önce ulaşıldığı etiketlenir. Aynı saatlik mumda iki eşik de görülürse örnek etiketsiz bırakılır.</li>
+      <li><b>Purge ve walk-forward:</b> Eğitim, kalibrasyon ve test dönemleri arasında en az 24 saat boşluk vardır; doğrulama zamanda ileri doğru ardışık bloklarla yapılır.</li>
+      <li><b>Isotonic calibration:</b> Ham skor ayrı bir dönemde olasılığa çevrilir; arayüz yalnızca kalibre olasılıkları gösterir.</li>
+      <li><b>Yön modeli (p_dir):</b> Yalnızca bir yönün gerçekleştiği örneklerle eğitilir. Walk-forward AUC'si eşiğin altındaysa yön filtresi p_up/p_dn dengesine geçer.</li>
+      <li><b>Futures verisi:</b> Binance futures API'si bölge engeli verirse (GitHub Actions'ta olduğu gibi) OI ve long/short oranları data.binance.vision arşivinden sabit gecikmeyle alınır; eğitim ve canlı tahmin aynı gecikmeyi kullanır.</li>
+      <li><b>Risk filtresi:</b> Fitil atan, aşırı oynak, ince defterli coinleri takip listelerinden uzak tutar. Kural tabanlıdır; <b>tasfiye olmayacağını garanti etmez</b>. Model eğitimini etkilemez.</li>
+      <li><b>Sınırlar:</b> Güncel evren seçimi survivorship bias yaratır; order book yalnızca güncel snapshot'tır; cross-sectional özellikler coin sayısı değiştikçe tutarsız olabilir.</li>
+    </ul>
+    <p style="margin-bottom:0">Ayrıntılar: <a href="report.json">report.json</a> · Kayıt defteri: <a href="ledger.json">ledger.json</a></p>
+  </div>
 </section>
 
-<footer>Coin Radar bir yatırım tavsiyesi ürünü değildir. Geçmiş performans gelecek sonuçları garanti etmez.</footer>
+<footer><span>Coin Radar bir yatırım tavsiyesi ürünü değildir. Geçmiş performans gelecek sonuçları garanti etmez.</span><span id="foot-meta"></span></footer>
 </main>
 
-<dialog id="dlg"><div style="text-align:right"><button class="btn alt" id="dlg-close">Kapat ✕</button></div><div id="dlg-body"></div></dialog>
+<div class="tip" id="tip"></div>
+<dialog id="dlg"><div class="dlg-head"><h2 id="dlg-title"></h2><span class="spacer"></span><button class="iconbtn" id="dlg-close" aria-label="Kapat">✕</button></div><div id="dlg-body"></div></dialog>
 
 <script src="price-history.js"></script>
 <script>
@@ -184,8 +350,11 @@ const fmtUsd = v => !isNum(v) ? "—" : v >= 1e9 ? trimDec(v / 1e9, 2) + " Mr $"
 const fmtPrice = p => !isNum(p) ? "—" : dec(p, p >= 100 ? 2 : p >= 1 ? 3 : p >= 0.01 ? 5 : 8);
 const parseUtc = s => !s ? NaN : Date.parse(/(Z|[+-]\d\d:\d\d)$/i.test(s) ? s : s + "Z");
 const fmtDate = s => { const t = typeof s === "number" ? s : parseUtc(s); if (!isFinite(t)) return "—"; try { return new Date(t).toLocaleString("tr-TR", {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); } catch (e) { return new Date(t).toISOString(); } };
+const fmtDay = s => { const p = String(s).split("-"); return p.length === 3 ? p[2] + "." + p[1] : s; };
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); if (!isFinite(m)) return "—"; if (m < 1) return "az önce"; if (m < 60) return m + " dk önce"; const h = Math.floor(m / 60); if (h < 48) return h + " sa önce"; return Math.floor(h / 24) + " gün önce"; };
 const isHigh = c => c && c.risk && c.risk.level === "yüksek";
 const sideTr = s => s === "up" ? "Yükseliş" : "Düşüş";
+const sideHtml = s => `<span class="side ${s === "up" ? "up" : "dn"}">${s === "up" ? "▲" : "▼"} ${sideTr(s)}</span>`;
 
 const IND = {
   ret1:["Getiri (1s)","Son 1 saatlik kapanış değişimi","pct"], ret3:["Getiri (3s)","Son 3 saatlik değişim","pct"], ret6:["Getiri (6s)","Son 6 saatlik değişim","pct"],
@@ -202,7 +371,7 @@ const IND = {
   btc_vol24:["BTC oynaklığı (24s)","BTC saatlik getiri std","pct"], btc_corr168:["BTC korelasyonu (7g)","Saatlik getirilerin korelasyonu","x"], btc_beta168:["BTC betası (7g)","Coin getirisinin BTC'ye duyarlılığı","x"],
   utc_hour:["UTC saati","Mum kapanış saati","int"], utc_weekday:["Haftanın günü","0 = Pazartesi","int"], hours_to_funding:["Funding'e kalan saat","Sonraki funding zamanına","int"],
   funding_rate:["Funding oranı","Son funding oranı","pct4"], funding_mean24:["Funding ortalaması (24s)","Son 24 saatlik ortalama","pct4"], funding_change24:["Funding değişimi (24s)","24s önceye göre fark","pct4"],
-  open_interest:["Açık pozisyon (OI)","Sözleşme cinsinden (+1s gecikmeli)","big"], oi_change1:["OI değişimi (1s)","Saatlik değişim","pct"], oi_change4:["OI değişimi (4s)","4 saatlik değişim","pct"], oi_change24:["OI değişimi (24s)","24 saatlik değişim","pct"],
+  open_interest:["Açık pozisyon (OI)","Sözleşme cinsinden (gecikmeli)","big"], oi_change1:["OI değişimi (1s)","Saatlik değişim","pct"], oi_change4:["OI değişimi (4s)","4 saatlik değişim","pct"], oi_change24:["OI değişimi (24s)","24 saatlik değişim","pct"],
   global_ls:["Global long/short oranı","Hesap bazlı oran","x"], top_ls:["Top trader long/short oranı","En büyük trader hesapları","x"],
   taker_ratio6:["Taker alım oranı (6s)","Taker alım hacmi / toplam hacim (6s)","pct1"], taker_ratio24:["Taker alım oranı (24s)","Taker alım hacmi / toplam hacim (24s)","pct1"],
   taker_imb_change:["Taker dengesizliği değişimi","6s oran − 24s oran","pct1"], cvd24:["Kümülatif hacim deltası (24s)","(2×alım−toplam)/toplam hacim","pct1"],
@@ -219,38 +388,92 @@ function fmtInd(f, v) {
   return t === "pct" ? pct(v, 2) : t === "pct1" ? pct(v, 1) : t === "pct4" ? pct(v, 4) : t === "rsi" ? dec(v, 1) : t === "int" ? String(Math.round(v)) : t === "big" ? trimDec(v, 0) : dec(v, 3);
 }
 
-const TABS = ["predictions", "results", "prices", "track", "model"];
-const S = { tab: "predictions", q: "", sort: "prob", favOnly: false, hideRisk: true, resFilter: "all", fav: [], personal: [], serverPH: [], busy: false };
-let D = null;
+const TABS = ["predictions", "results", "prices", "model"];
+const PAGE = 50;
+const S = { tab: "predictions", q: "", sort: "prob", favOnly: false, pickedOnly: false, hideRisk: true, resFilter: "all", resStatus: "all", resQ: "", resPage: 1, phSrc: "all", phPage: 1, fav: [], personal: [], serverPH: [], busy: false, picked: {up: {}, dn: {}}, showAll: {up: false, dn: false} };
+let D = null, L = null;
 const LS_PERSONAL = "coin-radar-personal-prices-v1";
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const ledger = () => L || {pending: (D && D.pending) || [], track: (D && D.track) || [], price_history: (D && D.price_history) || []};
 
-function spark(arr, w, h, cls) {
+/* ---------- Tema ---------- */
+function applyTheme(t) {
+  const root = document.documentElement;
+  if (!root || !root.setAttribute) return;
+  if (t) root.setAttribute("data-theme", t); else root.removeAttribute("data-theme");
+}
+function currentTheme() {
+  const root = document.documentElement, set = root && root.getAttribute && root.getAttribute("data-theme");
+  if (set) return set;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+
+/* ---------- Tooltip ---------- */
+function bindTip() {
+  const tip = $("tip");
+  if (!tip || typeof document.addEventListener !== "function") return;
+  document.addEventListener("mouseover", e => {
+    const t = e.target && e.target.closest && e.target.closest("[data-tip]");
+    if (!t) { tip.classList.remove("on"); return; }
+    tip.innerHTML = t.getAttribute("data-tip"); tip.classList.add("on");
+  });
+  document.addEventListener("mousemove", e => {
+    if (!tip.classList.contains("on")) return;
+    const w = tip.offsetWidth || 160, x = Math.min(e.clientX + 14, (window.innerWidth || 1200) - w - 8);
+    tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px";
+  });
+}
+
+function spark(arr, w, h) {
   if (!arr || arr.length < 2) return "";
   const v = arr.filter(isNum); if (v.length < 2) return "";
   const mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), r = mx - mn || 1;
   const pts = v.map((x, i) => (i / (v.length - 1) * w).toFixed(1) + "," + (h - 2 - (x - mn) / r * (h - 4)).toFixed(1)).join(" ");
   const col = v[v.length - 1] >= v[0] ? "var(--up)" : "var(--dn)";
-  return `<svg class="sp" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${col}" stroke-width="1.5" points="${pts}"/></svg>`;
+  const area = `0,${h} ` + pts + ` ${w},${h}`;
+  return `<svg class="sp" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polygon points="${area}" fill="${col}" opacity=".08"/><polyline fill="none" stroke="${col}" stroke-width="1.5" stroke-linejoin="round" points="${pts}"/></svg>`;
 }
+const riskReasons = c => ((c.risk && c.risk.reasons) || []).filter(r => !/^veri eksik/.test(r));
+const riskMissing = c => ((c.risk && c.risk.missing) || []).concat(((c.risk && c.risk.reasons) || []).filter(r => /^veri eksik/.test(r)).map(r => r.replace(/^veri eksik:\s*/, "")));
 function riskBadge(c) {
   const lv = c.risk ? c.risk.level : "düşük";
   const cls = lv === "yüksek" ? "r-high" : lv === "orta" ? "r-mid" : "r-low";
-  const tip = c.risk && c.risk.reasons && c.risk.reasons.length ? c.risk.reasons.join("; ") : "Risk kuralı ihlali yok";
-  return `<span class="rb ${cls}" title="${esc(tip)}">Risk: ${esc(lv)}</span>`;
+  const rs = riskReasons(c);
+  const tip = rs.length ? rs.join("; ") : "Risk kuralı ihlali yok";
+  return `<span class="rb ${cls}" title="${esc(tip)}"><i></i>Risk: ${esc(lv)}</span>`;
 }
 const pOf = (c, side) => side === "up" ? c.p_up : c.p_dn;
 const baseOf = side => { const m = D && D.metrics && D.metrics[side]; return m && isNum(m.base_rate) ? m.base_rate : null; };
+const leanOf = c => isNum(c.lean) ? c.lean : (isNum(c.p_up) && isNum(c.p_dn) && c.p_up + c.p_dn > 0 ? c.p_up / (c.p_up + c.p_dn) : null);
+const dirMode = () => (D && D.meta && D.meta.filters && D.meta.filters.direction_mode) || "p_dir";
 function dirTxt(p) { return !isNum(p) ? "—" : dec(p, 2) + (p > 0.5 ? " ↑" : p < 0.5 ? " ↓" : ""); }
+function leanTxt(c) {
+  const useDir = dirMode() === "p_dir" && isNum(c.p_dir), v = useDir ? c.p_dir : leanOf(c);
+  if (!isNum(v)) return "—";
+  const lab = v >= 0.55 ? "yukarı" : v <= 0.45 ? "aşağı" : "nötr";
+  return `<span title="${useDir ? "Yön modeli (p_dir)" : "p_up / (p_up + p_dn)"}">Yön: ${lab} ${dec(v, 2)}</span>`;
+}
+
+/* ---------- Aday seçimi (radar/risk.py pick ile aynı kural) ---------- */
+function pickSide(side, k) {
+  const f = (D && D.meta && D.meta.filters) || {}, key = side === "up" ? "p_up" : "p_dn", other = side === "up" ? "p_dn" : "p_up";
+  let cs = ((D && D.coins) || []).filter(c => isNum(c[key]));
+  if (f.risk_filter_enabled !== false) cs = cs.filter(c => !isHigh(c));
+  if (f.direction_filter_enabled && f.direction_mode === "balance") cs = cs.filter(c => !isNum(c[other]) || c[key] > c[other]);
+  else if (f.direction_filter_enabled) cs = cs.filter(c => isNum(c.p_dir) && (side === "up" ? c.p_dir >= f.direction_up_min : c.p_dir <= f.direction_dn_max));
+  cs = cs.slice().sort((a, b) => b[key] - a[key]);
+  return cs.slice(0, isNum(k) ? k : isNum(f.top_k) ? f.top_k : 10);
+}
 
 function rowHtml(c, side, scale, base) {
-  const s = esc(c.symbol), p = pOf(c, side), fav = S.fav.indexOf(c.symbol) >= 0;
+  const s = esc(c.symbol), p = pOf(c, side), fav = S.fav.indexOf(c.symbol) >= 0, rank = S.picked[side][c.symbol];
   const w = isNum(p) ? Math.min(100, p / scale * 100) : 0;
-  const tick = isNum(base) ? `<i class="tick" style="left:${Math.min(100, base / scale * 100).toFixed(1)}%" title="Baz oran"></i>` : "";
+  const tick = isNum(base) ? `<i class="tick" style="left:${Math.min(100, base / scale * 100).toFixed(1)}%" title="Baz oran ${pct(base, 1)}"></i>` : "";
+  const lift = isNum(p) && isNum(base) && base > 0 ? p / base : null;
   const chg = c.chg24, cc = isNum(chg) ? (chg >= 0 ? "pos" : "neg") : "";
-  return `<div class="row" data-sym="${s}"><div class="r1"><button class="star${fav ? " on" : ""}" data-fav="${s}" title="Favori">${fav ? "★" : "☆"}</button><b class="sym">${s}</b><div class="meter"><i class="bar ${side}" style="width:${w.toFixed(1)}%"></i>${tick}</div><b class="prob ${side}">${pct(p, 1)}</b></div>` +
-    `<div class="r2">${spark(c.spark, 70, 22)}<span>${fmtPrice(c.price)} $</span><span class="${cc}">${isNum(chg) ? (chg > 0 ? "+" : "") + dec(chg, 2) + "%" : "—"}</span><span>${fmtUsd(c.volume)}</span><span>baz ${isNum(base) ? pct(base, 1) : "—"}</span><span>güven: ${esc(side === "up" ? c.confidence_up : c.confidence_dn)}</span><span>z ${dec(c.vol_zscore, 2)}</span>${riskBadge(c)}<span>Yön skoru ${dirTxt(c.p_dir)}</span></div></div>`;
+  return `<div class="row${rank ? " picked" : ""}" style="--side:var(--${side})" data-sym="${s}"><div class="r1"><button class="star${fav ? " on" : ""}" data-fav="${s}" title="Favori" aria-label="Favori">${fav ? "★" : "☆"}</button><span class="sym">${s}</span><div class="meter" title="Olasılık ${pct(p, 1)}${isNum(base) ? " · baz " + pct(base, 1) : ""}"><i class="bar ${side}" style="width:${w.toFixed(1)}%"></i>${tick}</div><span class="lift" title="Baz orana göre kat">${isNum(lift) ? "×" + dec(lift, 1) : ""}</span><b class="prob ${side === "up" ? "pos" : "neg"}">${pct(p, 1)}</b></div>` +
+    `<div class="r2">${spark(c.spark, 64, 20)}<span class="num">${fmtPrice(c.price)} $</span><span class="${cc}">${isNum(chg) ? (chg > 0 ? "+" : "") + dec(chg, 2) + "%" : "—"}</span><span>${fmtUsd(c.volume)}</span>${riskBadge(c)}<span>${leanTxt(c)}</span>${rank ? `<span class="tag track" title="Takip defterine alınan aday">Takipte #${rank}</span>` : ""}<span class="faint" title="Veri yeterliliği etiketi">güven: ${esc(side === "up" ? c.confidence_up : c.confidence_dn)}</span></div></div>`;
 }
 
 function renderPredictions() {
@@ -260,114 +483,218 @@ function renderPredictions() {
   if (S.favOnly) cs = cs.filter(c => S.fav.indexOf(c.symbol) >= 0);
   const hidden = cs.filter(isHigh).length;
   if (S.hideRisk) cs = cs.filter(c => !isHigh(c));
-  $("hidden-count").textContent = S.hideRisk ? hidden + " riskli coin gizlendi" : "Riskli coinler dahil";
+  $("hidden-count").textContent = S.hideRisk ? (hidden ? hidden + " riskli coin gizlendi" : "") : "Riskli coinler dahil";
   if (!(D.coins || []).length) {
-    const m = '<div class="note">Henüz tarama verisi yok. Actions sekmesinden update-data iş akışını çalıştır.</div>';
+    const m = '<div class="empty">Henüz tarama verisi yok. Actions sekmesinden update-data iş akışını çalıştır.</div>';
     $("list-up").innerHTML = m; $("list-dn").innerHTML = m; return;
   }
-  const val = {prob: (c, side) => pOf(c, side), z: c => Math.abs(c.vol_zscore), vol: c => c.volume, chg: c => Math.abs(c.chg24)};
+  const val = {prob: (c, side) => pOf(c, side), lift: (c, side) => { const b = baseOf(side), p = pOf(c, side); return isNum(b) && b > 0 && isNum(p) ? p / b : null; }, z: c => Math.abs(c.vol_zscore), vol: c => c.volume, chg: c => Math.abs(c.chg24)};
   ["up", "dn"].forEach(side => {
     const f = val[S.sort] || val.prob;
     const key = c => { const x = f(c, side); return isNum(x) ? x : -Infinity; };
-    const list = cs.slice().sort((a, b) => key(b) - key(a));
+    let list = cs.slice().sort((a, b) => key(b) - key(a));
+    if (S.pickedOnly) list = list.filter(c => S.picked[side][c.symbol]);
     let mx = 0; list.forEach(c => { const p = pOf(c, side); if (isNum(p) && p > mx) mx = p; });
     const base = baseOf(side);
-    const scale = (Math.max(mx, base || 0) * 1.1) || 1;
-    $("list-" + side).innerHTML = list.length ? list.map(c => rowHtml(c, side, scale, base)).join("") : '<div class="note">Eşleşen coin yok.</div>';
+    const scale = (Math.max(mx, base || 0) * 1.08) || 1;
+    $("list-" + side).innerHTML = list.length ? list.map(c => rowHtml(c, side, scale, base)).join("") : '<div class="empty">Eşleşen coin yok.</div>';
     $("count-" + side).textContent = list.length + " coin";
   });
 }
 
+/* ---------- Rozetler ---------- */
 function badgeFor(r) {
-  if (r.result === undefined) return '<span class="badge">24 saat dolmadı</span>';
+  if (r.result === undefined) return '<span class="badge wait">24 saat dolmadı</span>';
+  if (r.result === "veri_yok") return '<span class="badge">Veri yok</span>';
   if (r.result === "belirsiz" || r.hit == null) return '<span class="badge amb">Sıra belirsiz ?</span>';
-  if (r.hit === true) return '<span class="badge hit">Tuttu ✓</span>';
+  if (r.hit === true) return `<span class="badge hit">Tuttu ✓${r.hit_hours ? " · " + r.hit_hours + " sa" : ""}</span>`;
   const opp = (r.side === "up" && r.result === "asagi") || (r.side === "dn" && r.result === "yukari");
   return opp ? '<span class="badge miss">Ters yön önce geldi</span>' : '<span class="badge miss">Tutmadı ✗</span>';
 }
-function ledgerBadge(r) {
-  if (r.result === undefined) return '<span class="badge">bekliyor</span>';
-  if (r.hit == null) return '<span class="badge amb">sıra belirsiz</span>';
-  return r.hit ? '<span class="badge hit">tuttu</span>' : '<span class="badge miss">tutmadı</span>';
-}
 
-function statCard(k, v, s) { return `<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s || ""}</div></div>`; }
+function statCard(k, v, s, extra) { return `<div class="card"${extra || ""}><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s || ""}</div></div>`; }
 function renderStats() {
   const m = D.meta || {}, rs = D.results_summary || {};
-  const n = ((rs.up && rs.up.n) || 0) + ((rs.dn && rs.dn.n) || 0), h = ((rs.up && rs.up.hits) || 0) + ((rs.dn && rs.dn.hits) || 0);
-  const range = m.data_from && m.data_to ? fmtDate(m.data_from) + " → " + fmtDate(m.data_to) : "";
+  const u = rs.up || {}, d = rs.dn || {}, n = (u.n || 0) + (d.n || 0), h = (u.hits || 0) + (d.hits || 0);
+  const gen = parseUtc(D.generated), uni = m.universe || {}, fut = m.futures || {};
+  const fresh = $("fresh"), old = isFinite(gen) && Date.now() - gen > 9 * 3600e3;
+  fresh.innerHTML = `<i class="dot${old ? " old" : ""}"></i><span>${isFinite(gen) ? "Güncellendi " + ago(gen) : "Tarama yok"}</span>`;
+  fresh.title = D.generated ? "UTC " + D.generated : "";
+  const futTxt = fut.source === "archive" ? `Arşiv<small>${fut.lag_hours} sa gecikmeli</small>` : fut.source === "none" ? "Yok" : fut.source === "live" ? "Canlı API" : "—";
+  const bu = baseOf("up"), bd = baseOf("dn"), mu = (D.metrics || {}).up || {}, md = (D.metrics || {}).dn || {};
   $("stats").innerHTML =
-    statCard("Son güncelleme", D.generated ? fmtDate(D.generated) : "—", D.generated ? "UTC " + esc(D.generated) : "Henüz tarama yok") +
-    statCard("Toplam mum", isNum(m.candles) ? m.candles.toLocaleString("tr-TR") : "—", range + (isNum(m.coins) ? " · " + m.coins + " coin" : "")) +
-    statCard("Eğitim örneği", isNum(m.train_rows) ? m.train_rows.toLocaleString("tr-TR") : "—", isNum(m.features) ? m.features + " özellik" : "") +
-    statCard("Canlı isabet", n ? pct(h / n, 1) : "Bekliyor", n ? h + " / " + n + " sonuçlanan tahmin" : "Sonuçlanmış canlı tahmin yok");
+    statCard("Taranan coin", isNum(m.coins) ? String(m.coins) + (isNum(uni.considered) ? `<small>/ ${uni.considered}</small>` : "") : "—", isNum(m.candles) ? m.candles.toLocaleString("tr-TR") + " saatlik mum · " + (m.features || 55) + " gösterge" : "") +
+    statCard("Model kalitesi (AUC)", `<span class="pos">▲ ${dec(mu.auc, 2)}</span> <span class="neg" style="margin-left:6px">▼ ${dec(md.auc, 2)}</span>`, "Walk-forward test · 0,5 = yazı tura") +
+    statCard("Canlı isabet", n ? pct(h / n, 1) : "Bekliyor", n ? `${h} / ${n} sonuçlanan · baz ▲${pct(bu, 0)} ▼${pct(bd, 0)}` : "Sonuçlanmış canlı tahmin yok") +
+    statCard("Bekleyen kayıt", String((ledger().pending || []).length), "24 saatlik penceresi açık") +
+    statCard("Futures verisi", futTxt, isNum(fut.coins_with_data) ? fut.coins_with_data + " coin için OI / long-short" : "");
   if (D.label_version !== "first_touch_v1") $("notice").innerHTML = '<div class="err">Bu veri eski model sürümüyle üretilmiş (first_touch_v1 değil). Sınırlı gösterim yapılıyor; yeni tarama bekleniyor.</div>';
+  else if (old) $("notice").innerHTML = `<div class="info">Veri ${ago(gen)} güncellendi; zamanlanmış tarama gecikmiş olabilir. Olasılıklar o anki piyasaya göredir.</div>`;
+  $("foot-meta").textContent = m.data_from && m.data_to ? "Veri aralığı: " + fmtDate(m.data_from) + " → " + fmtDate(m.data_to) : "";
 }
 
+/* ---------- Grafik: günlük isabet (gruplu çubuk, tek eksen) ---------- */
+function barPath(x, y, w, h, r) {
+  if (h <= 0) return "";
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+const chartW = id => { const el = $(id), w = el && el.clientWidth; return isNum(w) && w > 200 ? Math.round(w) : 560; };
+function dailyChart(daily, W) {
+  const days = (daily || []).filter(d => d.n > 0).slice(-30);
+  if (!days.length) return '<div class="empty">Henüz sonuçlanmış gün yok. İlk sonuçlar kayıttan 24 saat sonra gelir.</div>';
+  W = W || 560; const H = 210, pl = 34, pr = 6, pt = 8, pb = 24, iw = W - pl - pr, ih = H - pt - pb;
+  const gw = iw / days.length, bw = Math.max(3, Math.min(18, (gw - 8) / 2));
+  let g = "";
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => { const y = pt + ih - v * ih; g += `<line class="gl" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/><text class="ax" x="${pl - 6}" y="${y + 4}" text-anchor="end">${v * 100}%</text>`; });
+  const step = Math.ceil(days.length / 8);
+  days.forEach((d, i) => {
+    const cx = pl + gw * i + gw / 2;
+    const legacy = !d.up && !d.dn;  // eski özet biçimi: yön kırılımı yok
+    [["up", -1], ["dn", 1]].forEach(([s, o]) => {
+      const st = legacy ? (s === "up" ? {n: d.n, hits: d.hits} : {n: 0, hits: 0}) : (d[s] || {n: 0, hits: 0});
+      if (!st.n) return;
+      const rate = st.hits / st.n, h = Math.max(1.5, rate * ih), x = o < 0 ? cx - bw - 1 : cx + 1;
+      const tip = `<b>${esc(fmtDay(d.date))}</b> · ${s === "up" ? "▲ Yükseliş" : "▼ Düşüş"}<br>${st.hits} / ${st.n} tuttu (${pct(rate, 0)})`;
+      g += `<path d="${barPath(x, pt + ih - h, bw, h, 4)}" fill="var(--${s})"/><rect x="${x - 2}" y="${pt}" width="${bw + 4}" height="${ih}" fill="transparent" data-tip="${esc(tip)}"/>`;
+    });
+    if (i % step === 0) g += `<text class="ax" x="${cx}" y="${H - 6}" text-anchor="middle">${esc(fmtDay(d.date))}</text>`;
+  });
+  return `<div class="legend"><span><i style="background:var(--up)"></i>▲ Yükseliş isabeti</span><span><i style="background:var(--dn)"></i>▼ Düşüş isabeti</span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Günlük isabet oranı">${g}</svg>`;
+}
+
+/* ---------- Grafik: kalibrasyon (tahmin vs gerçekleşen) ---------- */
+function calibChart(series, label, W) {
+  const pts = [];
+  series.forEach(s => (s.rows || []).forEach(r => { if (isNum(r.x) && isNum(r.y) && r.n > 0) pts.push(Object.assign({s: s.side}, r)); }));
+  if (!pts.length) return `<div class="empty">${label || "Kalibrasyon için yeterli veri yok."}</div>`;
+  W = W || 560; const H = Math.min(300, Math.max(220, Math.round(W * 0.42))), pl = 38, pr = 10, pt = 10, pb = 30, iw = W - pl - pr, ih = H - pt - pb;
+  let mx = Math.max.apply(null, pts.map(p => Math.max(p.x, p.y)));
+  mx = Math.min(1, Math.ceil((mx * 1.1) * 10) / 10) || 1;
+  const X = v => pl + v / mx * iw, Y = v => pt + ih - v / mx * ih;
+  let g = "";
+  const ticks = [0, mx / 4, mx / 2, mx * 3 / 4, mx];
+  ticks.forEach(v => { g += `<line class="gl" x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text><text class="ax" x="${X(v)}" y="${H - 12}" text-anchor="middle">${Math.round(v * 100)}%</text>`; });
+  g += `<line class="diag" x1="${X(0)}" y1="${Y(0)}" x2="${X(mx)}" y2="${Y(mx)}"/>`;
+  g += `<text class="ax" x="${W - pr}" y="${H}" text-anchor="end">Tahmin edilen olasılık →</text>`;
+  series.forEach(s => {
+    const rs = (s.rows || []).filter(r => isNum(r.x) && isNum(r.y) && r.n > 0);
+    if (rs.length > 1) g += `<polyline fill="none" stroke="var(--${s.side})" stroke-width="2" stroke-linejoin="round" points="${rs.map(r => X(r.x).toFixed(1) + "," + Y(r.y).toFixed(1)).join(" ")}"/>`;
+    rs.forEach(r => {
+      const tip = `<b>${s.side === "up" ? "▲ Yükseliş" : "▼ Düşüş"}</b><br>Tahmin ort. ${pct(r.x, 1)}<br>Gerçekleşen ${pct(r.y, 1)}<br>${r.n} örnek`;
+      g += `<circle cx="${X(r.x)}" cy="${Y(r.y)}" r="${r.n < 20 ? 3.5 : 5}" fill="var(--${s.side})" stroke="var(--surface)" stroke-width="2"/><circle cx="${X(r.x)}" cy="${Y(r.y)}" r="12" fill="transparent" data-tip="${esc(tip)}"/>`;
+    });
+  });
+  const lg = series.map(s => `<span><i class="l" style="background:var(--${s.side})"></i>${s.side === "up" ? "▲ Yükseliş" : "▼ Düşüş"}</span>`).join("") + '<span><i class="l" style="background:var(--faint)"></i>Mükemmel kalibrasyon</span>';
+  return `<div class="legend">${lg}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Kalibrasyon grafiği">${g}</svg>`;
+}
+
+/* ---------- Performans ---------- */
+function ledgerRows() {
+  const l = ledger();
+  return (l.pending || []).concat(l.track || []).slice().sort((a, b) => parseUtc(b.t) - parseUtc(a.t));
+}
+function statusOf(r) { return r.result === undefined ? "pending" : r.hit === true ? "hit" : r.hit === false ? "miss" : "other"; }
+function filteredLedger() {
+  const f = S.resFilter, st = S.resStatus, q = S.resQ.trim().toUpperCase();
+  return ledgerRows().filter(r => (f === "all" || r.side === f) && (st === "all" || statusOf(r) === st) && (!q || String(r.sym).toUpperCase().indexOf(q) >= 0));
+}
+function pager(id, page, total, key) {
+  const pages = Math.max(1, Math.ceil(total / PAGE));
+  $(id).innerHTML = pages > 1 ? `<button class="btn alt" data-pg="${key}" data-to="${page - 1}" ${page <= 1 ? "disabled" : ""}>‹ Önceki</button><span class="mute">${page} / ${pages} · ${total} kayıt</span><button class="btn alt" data-pg="${key}" data-to="${page + 1}" ${page >= pages ? "disabled" : ""}>Sonraki ›</button>` : (total ? `<span class="faint">${total} kayıt</span>` : "");
+}
 function renderResults() {
   const rs = D.results_summary || {};
   const u = rs.up || {}, d = rs.dn || {};
-  const card = (k, o) => statCard(k, o && o.n ? pct(o.rate, 1) : "Bekliyor", o && o.n ? o.hits + " / " + o.n : "");
-  $("res-cards").innerHTML = statCard("Toplam sonuçlanan tahmin", rs.total ? String(rs.total) : "Bekliyor", rs.ambiguous ? rs.ambiguous + " sırası belirsiz" : "") +
-    card("Yükseliş isabeti", u) + card("Düşüş isabeti", d) +
-    statCard("Ortalama en yüksek / en düşük", rs.total && isNum(rs.avg_max_up) ? spct(rs.avg_max_up) + " / " + spct(rs.avg_max_dn) : "Bekliyor", "sonuçlanan kayıtların ortalaması");
-  const f = S.resFilter;
-  const pend = (D.pending || []).filter(r => f === "all" || r.side === f).slice().sort((a, b) => parseUtc(b.t) - parseUtc(a.t));
-  const done = (D.track || []).filter(r => f === "all" || r.side === f).slice().sort((a, b) => parseUtc(b.t) - parseUtc(a.t));
-  const row = r => `<tr class="${r.result === undefined ? "pend" : ""}"><td>${fmtDate(r.t)}</td><td><b>${esc(r.sym)}</b></td><td>${sideTr(r.side)}</td><td>${r.result === undefined ? "sonraki açılış" : fmtPrice(r.reference_price) + " $"}</td><td class="pos">${r.result === undefined ? "—" : spct(r.max_up)}</td><td class="neg">${r.result === undefined ? "—" : spct(r.max_dn)}</td><td>${badgeFor(r)}</td></tr>`;
-  const rows = pend.map(row).concat(done.map(row));
-  $("res-table").innerHTML = rows.length ? rows.join("") : '<tr><td colspan="7" class="mute">Bekliyor: henüz kayıt yok.</td></tr>';
+  const card = (k, o, side) => statCard(k, o && o.n ? pct(o.rate, 1) : "Bekliyor",
+    o && o.n ? `${o.hits} / ${o.n} tuttu${isNum(o.avg_p) ? " · tahmin ort. " + pct(o.avg_p, 0) : ""}${isNum(baseOf(side)) ? " · baz " + pct(baseOf(side), 0) : ""}` : "Sonuçlanmış kayıt yok");
+  const pend = (ledger().pending || []).length;
+  $("res-cards").innerHTML = card("▲ Yükseliş isabeti", u, "up") + card("▼ Düşüş isabeti", d, "dn") +
+    statCard("Sonuçlanan / bekleyen", `${rs.total || 0}<small>/ ${pend}</small>`, [rs.ambiguous ? rs.ambiguous + " sırası belirsiz" : "", rs.no_data ? rs.no_data + " veri yok" : ""].filter(Boolean).join(" · ") || "tüm kayıtlar") +
+    statCard("Ort. 24s en yüksek / en düşük", rs.total && isNum(rs.avg_max_up) ? `<span class="pos">${spct(rs.avg_max_up, 1)}</span> <span class="neg">${spct(rs.avg_max_dn, 1)}</span>` : "Bekliyor", isNum(rs.avg_close_ret) ? "ort. 24s kapanış " + spct(rs.avg_close_ret, 1) : "sonuçlanan kayıtların ortalaması");
+  $("cnt-results").textContent = String(ledgerRows().length);
+  $("res-chart").innerHTML = dailyChart(rs.daily, chartW("res-chart"));
+  const b = rs.buckets || {};
+  $("res-calib").innerHTML = calibChart(["up", "dn"].map(s => ({side: s, rows: (b[s] || []).filter(x => x.n >= 5).map(x => ({x: x.avg_p, y: x.rate, n: x.n}))})), "Canlı kalibrasyon için yeterli kayıt yok (her olasılık aralığında en az 5 sonuçlanmış kayıt gerekir).", chartW("res-calib"));
+  const all = filteredLedger(), pages = Math.max(1, Math.ceil(all.length / PAGE));
+  if (S.resPage > pages) S.resPage = pages;
+  const view = all.slice((S.resPage - 1) * PAGE, S.resPage * PAGE), H = (D.horizon || 24) * 3600e3, now = Date.now();
+  const row = r => {
+    const p = r.result === undefined;
+    let ref = fmtPrice(r.reference_price) + " $";
+    if (p) { const t0 = parseUtc(r.t), fr = Math.max(0, Math.min(1, (now - t0) / H)); ref = now < t0 ? "sonraki açılış" : now >= t0 + H ? '<span class="faint">sonuç bekleniyor</span>' : `<span class="progress" title="${Math.round(fr * 100)}%"><i style="width:${(fr * 100).toFixed(0)}%"></i></span>${Math.max(0, Math.ceil((t0 + H - now) / 3600e3))} sa kaldı`; }
+    return `<tr class="${p ? "pend" : ""}"><td>${fmtDate(r.t)}</td><td><b>${esc(r.sym)}</b>${r.rank ? ` <span class="faint">#${r.rank}</span>` : ""}</td><td>${sideHtml(r.side)}</td><td class="r">${pct(r.p, 1)}</td><td class="r">${ref}</td><td class="r pos">${p ? "—" : spct(r.max_up)}</td><td class="r neg">${p ? "—" : spct(r.max_dn)}</td><td class="r ${isNum(r.close_ret) ? (r.close_ret >= 0 ? "pos" : "neg") : ""}">${p ? "—" : spct(r.close_ret)}</td><td>${badgeFor(r)}</td></tr>`;
+  };
+  $("res-table").innerHTML = view.length ? view.map(row).join("") : '<tr><td colspan="9" class="mute">Bekliyor: filtreye uyan kayıt yok.</td></tr>';
+  pager("res-pager", S.resPage, all.length, "res");
   const dl = rs.daily || [];
-  $("res-daily").innerHTML = dl.length ? dl.slice().reverse().map(x => `<tr><td>${esc(x.date)}</td><td>${x.n}</td><td>${x.hits}</td><td>${isNum(x.rate) ? pct(x.rate, 1) : "—"}</td></tr>`).join("") : '<tr><td colspan="4" class="mute">Bekliyor</td></tr>';
+  const sd = o => o && o.n ? `${o.hits}/${o.n}` : "—";
+  $("res-daily").innerHTML = dl.length ? dl.slice().reverse().map(x => `<tr><td>${esc(x.date)}</td><td class="r">${x.n}</td><td class="r">${x.hits}</td><td class="r">${isNum(x.rate) ? pct(x.rate, 1) : "—"}</td><td class="r">${sd(x.up)}</td><td class="r">${sd(x.dn)}</td></tr>`).join("") : '<tr><td colspan="6" class="mute">Bekliyor</td></tr>';
 }
 
-function renderTrack() {
-  const rs = D.results_summary || {};
-  const c = (k, o) => statCard(k, o && o.n ? pct(o.rate, 1) : "Bekliyor", o && o.n ? o.hits + " / " + o.n + " canlı tahmin" : "");
-  $("track-cards").innerHTML = c("Yükseliş canlı isabet", rs.up) + c("Düşüş canlı isabet", rs.dn);
-  const all = (D.pending || []).concat(D.track || []).sort((a, b) => parseUtc(b.t) - parseUtc(a.t));
-  $("track-table").innerHTML = all.length ? all.map(r => `<tr><td>${fmtDate(r.t)}</td><td><b>${esc(r.sym)}</b></td><td>${sideTr(r.side)}</td><td>${pct(r.p, 1)}</td><td>${dirTxt(r.p_dir)}</td><td>${r.price == null ? "sonraki açılış" : fmtPrice(r.price) + " $"}</td><td class="pos">${spct(r.max_up)}</td><td class="neg">${spct(r.max_dn)}</td><td>${ledgerBadge(r)}</td></tr>`).join("") : '<tr><td colspan="9" class="mute">Kayıt yok</td></tr>';
-}
-
-function renderPrices() {
+/* ---------- Fiyat kayıtları ---------- */
+function phRows() {
   const rows = [];
-  S.serverPH.forEach(r => rows.push({r, src: "Otomatik"}));
-  S.personal.forEach(r => rows.push({r, src: "Bu tarayıcı"}));
+  if (S.phSrc !== "me") S.serverPH.forEach(r => rows.push({r, src: "Otomatik"}));
+  if (S.phSrc !== "auto") S.personal.forEach(r => rows.push({r, src: "Bu tarayıcı"}));
   rows.sort((a, b) => parseUtc(b.r.recorded_at) - parseUtc(a.r.recorded_at));
-  const html = rows.map(({r, src}) => {
+  return rows;
+}
+function phTarget(r) {
+  const thr = isNum(r.threshold) ? r.threshold : isNum(D && D.threshold) ? D.threshold : 0.1;
+  if (!isNum(r.price) || !isNum(r.high) || !isNum(r.low)) return '<span class="faint">—</span>';
+  const side = r.side || "up", hitUp = r.high / r.price - 1 >= thr, hitDn = r.low / r.price - 1 <= -thr;
+  const own = side === "up" ? hitUp : hitDn, opp = side === "up" ? hitDn : hitUp;
+  if (own) return `<span class="badge hit">Hedef görüldü ✓</span>`;
+  if (r.status === "complete") return opp ? '<span class="badge miss">Ters eşik görüldü</span>' : '<span class="badge miss">Hedef görülmedi</span>';
+  return '<span class="badge wait">Devam ediyor</span>';
+}
+function renderPrices() {
+  const rows = phRows(), pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  if (S.phPage > pages) S.phPage = pages;
+  const html = rows.slice((S.phPage - 1) * PAGE, S.phPage * PAGE).map(({r, src}) => {
     const hc = isNum(r.high) && isNum(r.price) ? r.high / r.price - 1 : null, lc = isNum(r.low) && isNum(r.price) ? r.low / r.price - 1 : null;
     let st = r.status === "complete" ? "24 saat tamamlandı" : r.status === "unavailable" ? "Fiyat alınamadı" : "Devam ediyor";
-    if (r.observed_until) st += `<div class="mute">veri: ${fmtDate(r.observed_until)}</div>`;
+    if (r.observed_until) st += `<div class="faint">veri: ${fmtDate(r.observed_until)}</div>`;
     if (r.error) st += `<div class="neg">${esc(r.error)}</div>`;
-    return `<tr><td>${fmtDate(r.recorded_at)}</td><td>${src}</td><td><b>${esc(r.symbol)}</b></td><td>${pct(r.probability, 1)}</td><td>${fmtPrice(r.price)}</td><td>${fmtPrice(r.high)}</td><td class="pos">${spct(hc)}</td><td>${fmtPrice(r.low)}</td><td class="neg">${spct(lc)}</td><td>${st}</td></tr>`;
+    return `<tr><td>${fmtDate(r.recorded_at)}</td><td>${src === "Otomatik" ? '<span class="tag">Otomatik</span>' : '<span class="tag track">Bu tarayıcı</span>'}</td><td><b>${esc(r.symbol)}</b></td><td>${sideHtml(r.side || "up")}</td><td class="r">${pct(r.probability, 1)}</td><td class="r">${fmtPrice(r.price)}</td><td class="r">${fmtPrice(r.high)} <span class="pos">${spct(hc, 1)}</span></td><td class="r">${fmtPrice(r.low)} <span class="neg">${spct(lc, 1)}</span></td><td>${phTarget(r)}</td><td>${st}</td></tr>`;
   }).join("");
   $("ph-table").innerHTML = html || '<tr><td colspan="10" class="mute">Henüz fiyat kaydı yok.</td></tr>';
+  pager("ph-pager", S.phPage, rows.length, "ph");
+  $("cnt-prices").textContent = String(S.serverPH.length + S.personal.length);
 }
 
+/* ---------- Model ---------- */
 function barList(list) {
   if (!list || !list.length) return '<p class="mute">Veri yok</p>';
   const mx = Math.max.apply(null, list.map(x => x.w)) || 1;
-  return list.slice(0, 15).map(x => `<div class="ibar"><span class="n" title="${esc(x.f)}">${esc(indName(x.f))}</span><span class="t"><i style="width:${(x.w / mx * 100).toFixed(0)}%"></i></span><span>${dec(x.w, 2)}%</span></div>`).join("");
+  return list.slice(0, 12).map(x => `<div class="ibar"><span class="n" title="${esc(x.f)}">${esc(indName(x.f))}</span><span class="t"><i style="width:${(x.w / mx * 100).toFixed(0)}%"></i></span><span class="w">${dec(x.w, 1)}%</span></div>`).join("");
 }
 function curveTable(curve, title) {
   if (!curve || !curve.length) return "";
-  return `<h3>${title}</h3><div class="tw"><table><thead><tr><th>Aralık</th><th>Ort. olasılık</th><th>Gerçekleşme</th><th>Adet</th></tr></thead><tbody>${curve.map(b => `<tr><td>${pct(b.lo, 0)}–${pct(b.hi, 0)}</td><td>${pct(b.mean_probability, 1)}</td><td>${pct(b.event_rate, 1)}</td><td>${b.count}</td></tr>`).join("")}</tbody></table></div>`;
+  return `<h3>${title}</h3><div class="tw"><table><thead><tr><th>Aralık</th><th class="r">Ort. olasılık</th><th class="r">Gerçekleşme</th><th class="r">Adet</th></tr></thead><tbody>${curve.filter(b => b.count).map(b => `<tr><td>${pct(b.lo, 0)}–${pct(b.hi, 0)}</td><td class="r">${pct(b.mean_probability, 1)}</td><td class="r">${pct(b.event_rate, 1)}</td><td class="r">${b.count}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function renderModel() {
-  const m = D.metrics || {}, v1 = D.label_version === "first_touch_v1";
-  const mrow = (name, x) => x && (isNum(x.auc) || isNum(x.brier)) ? `<tr><td>${name}</td><td>${dec(x.auc, 3)}</td><td>${dec(x.brier, 4)}</td><td>${pct(x.precision_top10, 1)}</td><td>${pct(x.base_rate, 1)}</td><td>${x.test_rows == null ? "—" : x.test_rows}</td></tr>` : "";
-  let html = '<h2>Walk-forward doğrulama</h2><div class="tw"><table><thead><tr><th>Model</th><th>AUC</th><th>Brier</th><th>Precision@10</th><th>Baz oran</th><th>Test satırı</th></tr></thead><tbody>';
-  html += v1 ? mrow("Yükseliş (p_up)", m.up) + mrow("Düşüş (p_dn)", m.dn) : mrow("Eski model (sınırlı gösterim)", m);
-  html += "</tbody></table></div>";
+  const m = D.metrics || {}, v1 = D.label_version === "first_touch_v1", meta = D.meta || {}, fut = meta.futures || {}, dirm = meta.direction || {};
+  const srcTxt = fut.source === "archive" ? `Futures API'si erişilemedi${fut.reason ? " (" + esc(fut.reason.replace(/^Futures API erişilemedi /, "")) + ")" : ""}; OI ve long/short oranları <b>data.binance.vision arşivinden ${fut.lag_hours} saat gecikmeyle</b> kullanıldı. Funding verisi bu modda yoktur.` : fut.source === "live" ? "Futures verileri canlı Binance API'sinden (1 saat ihtiyatlı gecikmeyle)." : "Futures verisi kullanılamadı.";
+  const dirTxt2 = dirm.mode === "balance" ? `Yön filtresi <b>p_up / p_dn dengesi</b> modunda: ${esc(dirm.note || "")}. Yükseliş adayı için p_up &gt; p_dn, düşüş adayı için p_dn &gt; p_up aranır.` : dirm.mode === "p_dir" ? `Yön filtresi <b>yön modeli (p_dir)</b> ile çalışıyor: ${esc(dirm.note || "")}.` : "";
+  $("model-src").innerHTML = `<div class="info" style="margin:0 0 12px">${srcTxt}${dirTxt2 ? "<br>" + dirTxt2 : ""}</div>`;
+  const mrow = (name, x) => x && (isNum(x.auc) || isNum(x.brier)) ? `<tr><td>${name}</td><td class="r">${dec(x.auc, 3)}</td><td class="r">${dec(x.brier, 4)}</td><td class="r">${pct(x.precision_top10, 1)}</td><td class="r">${pct(x.base_rate, 1)}</td><td class="r">${isNum(x.precision_top10) && isNum(x.base_rate) && x.base_rate > 0 ? "×" + dec(x.precision_top10 / x.base_rate, 2) : "—"}</td><td class="r">${x.test_rows == null ? "—" : x.test_rows.toLocaleString("tr-TR")}</td></tr>` : "";
+  let html = '<div class="card"><h2>Walk-forward doğrulama</h2><div class="tw"><table><thead><tr><th>Model</th><th class="r">AUC</th><th class="r">Brier</th><th class="r">İlk 10 isabet</th><th class="r">Baz oran</th><th class="r">Kat</th><th class="r">Test satırı</th></tr></thead><tbody>';
+  html += v1 ? mrow(sideHtml("up") + " (p_up)", m.up) + mrow(sideHtml("dn") + " (p_dn)", m.dn) : mrow("Eski model (sınırlı gösterim)", m);
   const dm = m.direction;
-  if (v1 && dm && dm.dir_event_rows != null) html += `<h3>Yön modeli (p_dir)</h3><div class="tw"><table><thead><tr><th>dir_auc</th><th>dir_brier</th><th>dir_base_rate</th><th>dir_event_rows</th></tr></thead><tbody><tr><td>${dec(dm.dir_auc, 3)}</td><td>${dec(dm.dir_brier, 4)}</td><td>${pct(dm.dir_base_rate, 1)}</td><td>${dm.dir_event_rows}</td></tr></tbody></table></div>`;
+  if (v1 && dm && isNum(dm.dir_auc)) html += `<tr><td>Yön (p_dir)</td><td class="r">${dec(dm.dir_auc, 3)}</td><td class="r">${dec(dm.dir_brier, 4)}</td><td class="r">—</td><td class="r">${pct(dm.dir_base_rate, 1)}</td><td class="r">—</td><td class="r">${dm.dir_event_rows}</td></tr>`;
+  html += '</tbody></table></div><p class="faint" style="margin:8px 0 0;font-size:12px">AUC 0,5 = rastgele, 1 = mükemmel. "İlk 10 isabet": her zaman diliminde en yüksek olasılıklı 10 coinin hedefe ulaşma oranı; "Kat" bunun baz orana oranıdır.</p></div>';
   $("model-metrics").innerHTML = html;
   const imp = D.importance;
-  if (Array.isArray(imp)) $("model-importance").innerHTML = "<h2>Özellik önemi (gain)</h2>" + barList(imp);
-  else if (imp) $("model-importance").innerHTML = `<h2>Özellik önemi (gain %)</h2><div class="grid2"><div class="card"><b>Yükseliş</b>${barList(imp.up)}</div><div class="card"><b>Düşüş</b>${barList(imp.dn)}</div><div class="card"><b>Yön</b>${barList(imp.dir)}</div></div>`;
-  $("model-calib").innerHTML = v1 ? curveTable(m.up && m.up.calibration_curve, "Kalibrasyon: yükseliş") + curveTable(m.dn && m.dn.calibration_curve, "Kalibrasyon: düşüş") + curveTable(dm && dm.dir_calibration_curve, "Kalibrasyon: yön") : "";
+  if (Array.isArray(imp)) $("model-importance").innerHTML = '<div class="card" style="margin-top:12px"><h2>Özellik önemi (gain)</h2>' + barList(imp) + "</div>";
+  else if (imp) $("model-importance").innerHTML = `<h3>Özellik önemi (gain %)</h3><div class="grid3"><div class="card"><h2>${sideHtml("up")}</h2>${barList(imp.up)}</div><div class="card"><h2>${sideHtml("dn")}</h2>${barList(imp.dn)}</div><div class="card"><h2>Yön</h2>${barList(imp.dir)}</div></div>`;
+  const cr = c => (c || []).map(b => ({x: b.mean_probability, y: b.event_rate, n: b.count}));
+  $("model-calib-chart").innerHTML = v1 ? calibChart([{side: "up", rows: cr(m.up && m.up.calibration_curve)}, {side: "dn", rows: cr(m.dn && m.dn.calibration_curve)}], "", chartW("model-calib-chart")) : "";
+  $("model-calib").innerHTML = v1 ? `<details class="note" style="margin:12px 0 0"><summary>Tablo görünümü</summary>${curveTable(m.up && m.up.calibration_curve, "Yükseliş")}${curveTable(m.dn && m.dn.calibration_curve, "Düşüş")}${curveTable(dm && dm.dir_calibration_curve, "Yön")}</details>` : "";
 }
 
+/* ---------- Coin detayı ---------- */
 function contribHtml(list) {
   if (!list || !list.length) return '<p class="mute">Veri yok</p>';
   const mx = Math.max.apply(null, list.map(x => Math.abs(x.c))) || 1;
@@ -378,22 +705,23 @@ function openCoin(sym) {
   const c = (D.coins || []).find(x => x.symbol === sym); if (!c) return;
   const bu = baseOf("up"), bd = baseOf("dn"), bk = c.book || {}, mo = c.monitoring || {};
   const moTxt = mo.status === "warning" ? "Binance izleme uyarısı var" : mo.status === "no_warning_reported" ? "Uyarı raporlanmadı" : "Bilinmiyor (unknown) — bu, güvenli demek değildir";
-  const trk = (D.track || []).filter(r => r.sym === sym).slice(0, 8);
-  const ind = Object.keys(IND).map(f => `<div><span title="${esc(IND[f][1])}">${esc(IND[f][0])}</span><b>${fmtInd(f, c.ind ? c.ind[f] : null)}</b></div>`).join("");
-  $("dlg-body").innerHTML = `<h2>${esc(c.symbol)}/USDT ${riskBadge(c)}</h2>
-  <div class="mute">${fmtPrice(c.price)} $ · 24s ${isNum(c.chg24) ? dec(c.chg24, 2) + "%" : "—"} · hacim ${fmtUsd(c.volume)}</div>
-  <div class="grid2" style="margin:10px 0"><div class="card"><div class="k">Yükseliş (p_up)</div><div class="big pos">${pct(c.p_up, 1)}</div><div class="s">baz oran ${pct(bu, 1)}</div></div>
-  <div class="card"><div class="k">Düşüş (p_dn)</div><div class="big neg">${pct(c.p_dn, 1)}</div><div class="s">baz oran ${pct(bd, 1)}</div></div>
-  <div class="card"><div class="k">Yön skoru (p_dir)</div><div class="big">${dirTxt(c.p_dir)}</div><div class="s">&gt;0,5 yukarı, &lt;0,5 aşağı eğilim</div></div></div>
-  <h3>Son 72 saat</h3>${spark(c.spark, 680, 90)}
-  <h3>Risk</h3><div>${c.risk ? "Seviye: <b>" + esc(c.risk.level) + "</b> (puan " + c.risk.score + ")" : "—"}</div><ul>${((c.risk && c.risk.reasons) || []).map(r => "<li>" + esc(r) + "</li>").join("") || "<li class='mute'>İhlal yok</li>"}</ul>
-  <p class="mute" style="font-size:12px">Risk filtresi kural tabanlıdır; tasfiye olmayacağını garanti etmez.</p>
-  <h3>Order book (güncel snapshot)</h3><div>Spread ${pct(bk.spread, 3)} · bid derinliği ${fmtUsd(bk.bid_depth_usdt)} · ask derinliği ${fmtUsd(bk.ask_depth_usdt)}${bk.depth_truncated ? '<div class="mute">Defter limiti ±%1 bandı dolduramadan bitti; derinlik gerçekte daha yüksek olabilir (depth_truncated).</div>' : ""}</div>
-  <h3>Monitoring ve güven</h3><div>${moTxt}. Güven (yükseliş/düşüş): ${esc(c.confidence_up)} / ${esc(c.confidence_dn)}. <span class="mute">Bu yalnızca veri yeterliliği etiketidir, güven aralığı değildir.</span></div>
-  <h3>Katkılar</h3><p class="mute" style="font-size:12px">Katkı çubukları kalibrasyon öncesi ham model skoruna aittir (sağ: skoru artırır, sol: azaltır).</p>
-  <b>Yükseliş</b>${contribHtml(c.why_up)}<b>Düşüş</b>${contribHtml(c.why_dn)}<b>Yön</b>${contribHtml(c.why_dir)}
+  const trk = ledgerRows().filter(r => r.sym === sym).slice(0, 10);
+  const ind = Object.keys(IND).map(f => `<div><span title="${esc(IND[f][1])}">${esc(IND[f][0])}</span><b class="num">${fmtInd(f, c.ind ? c.ind[f] : null)}</b></div>`).join("");
+  const miss = riskMissing(c);
+  const chg = c.chg24;
+  $("dlg-title").innerHTML = `${esc(c.symbol)}<span class="mute" style="font-weight:500">/USDT</span> ${riskBadge(c)}`;
+  $("dlg-body").innerHTML = `<div class="mute" style="margin:10px 0">${fmtPrice(c.price)} $ · 24s <span class="${isNum(chg) ? (chg >= 0 ? "pos" : "neg") : ""}">${isNum(chg) ? (chg > 0 ? "+" : "") + dec(chg, 2) + "%" : "—"}</span> · hacim ${fmtUsd(c.volume)}</div>
+  <div class="grid3"><div class="card"><div class="k">▲ Yükseliş (p_up)</div><div class="big pos">${pct(c.p_up, 1)}</div><div class="s">baz oran ${pct(bu, 1)}${isNum(c.p_up) && bu ? " · ×" + dec(c.p_up / bu, 1) : ""}</div></div>
+  <div class="card"><div class="k">▼ Düşüş (p_dn)</div><div class="big neg">${pct(c.p_dn, 1)}</div><div class="s">baz oran ${pct(bd, 1)}${isNum(c.p_dn) && bd ? " · ×" + dec(c.p_dn / bd, 1) : ""}</div></div>
+  <div class="card"><div class="k">Yön</div><div class="big">${dirMode() === "p_dir" ? dirTxt(c.p_dir) : dirTxt(leanOf(c))}</div><div class="s">${dirMode() === "p_dir" ? "yön modeli (p_dir)" : "p_up / (p_up + p_dn)"} · &gt;0,5 yukarı</div></div></div>
+  <h3>Son 72 saat</h3><div style="background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:8px">${spark(c.spark, 760, 110).replace('width="760"', 'width="100%"')}</div>
+  <div class="grid2"><div><h3>Risk</h3><div>${c.risk ? "Seviye: <b>" + esc(c.risk.level) + "</b> (puan " + c.risk.score + ")" : "—"}</div><ul class="reasons">${riskReasons(c).map(r => "<li>" + esc(r) + "</li>").join("") || "<li class='mute'>Kural ihlali yok</li>"}</ul>${miss.length ? `<div class="faint" style="font-size:12px">Eksik veri (ihlal sayılmaz): ${esc(miss.join(", "))}</div>` : ""}<p class="faint" style="font-size:12px">Risk filtresi kural tabanlıdır; tasfiye olmayacağını garanti etmez.</p></div>
+  <div><h3>Order book (anlık)</h3><div>Spread ${pct(bk.spread, 3)}<br>Alış derinliği (±%1) ${fmtUsd(bk.bid_depth_usdt)}<br>Satış derinliği (±%1) ${fmtUsd(bk.ask_depth_usdt)}${bk.depth_truncated ? '<div class="faint" style="font-size:12px">Defter limiti ±%1 bandını dolduramadı; gerçek derinlik daha yüksek olabilir.</div>' : ""}</div>
+  <h3>İzleme ve güven</h3><div>${moTxt}. Veri yeterliliği (▲/▼): ${esc(c.confidence_up)} / ${esc(c.confidence_dn)}.</div></div></div>
+  <h3>Modeli en çok etkileyen göstergeler</h3><p class="faint" style="font-size:12px;margin-top:-4px">Ham model skoruna katkı (sağ: artırır, sol: azaltır).</p>
+  <div class="grid3"><div><b class="pos">▲ Yükseliş</b>${contribHtml(c.why_up)}</div><div><b class="neg">▼ Düşüş</b>${contribHtml(c.why_dn)}</div><div><b>Yön</b>${contribHtml(c.why_dir)}</div></div>
   <h3>Göstergeler (${Object.keys(IND).length})</h3><div class="kv">${ind}</div>
-  <h3>Son takip kayıtları</h3>${trk.length ? `<div class="tw"><table><thead><tr><th>Zaman</th><th>Yön</th><th>Skor</th><th>max_up</th><th>max_dn</th><th>Sonuç</th></tr></thead><tbody>${trk.map(r => `<tr><td>${fmtDate(r.t)}</td><td>${sideTr(r.side)}</td><td>${pct(r.p, 1)}</td><td>${spct(r.max_up)}</td><td>${spct(r.max_dn)}</td><td>${badgeFor(r)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="mute">Bu coin için takip kaydı yok.</p>'}`;
+  <h3>Bu coinin kayıtları</h3>${trk.length ? `<div class="tw"><table><thead><tr><th>Zaman</th><th>Yön</th><th class="r">Olasılık</th><th class="r">En yüksek</th><th class="r">En düşük</th><th>Sonuç</th></tr></thead><tbody>${trk.map(r => `<tr><td>${fmtDate(r.t)}</td><td>${sideHtml(r.side)}</td><td class="r">${pct(r.p, 1)}</td><td class="r pos">${spct(r.max_up)}</td><td class="r neg">${spct(r.max_dn)}</td><td>${badgeFor(r)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="mute">Bu coin için kayıt yok.</p>'}`;
   const dlg = $("dlg"); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
 }
 
@@ -402,36 +730,52 @@ function showTab(name) {
   TABS.forEach(t => { $("tab-" + t).hidden = t !== name; });
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   if (name === "prices") refreshAll();
+  if (D && name === "results") renderResults();
+  if (D && name === "model") renderModel();
+  try { if (window.history && history.replaceState) history.replaceState(null, "", "#" + name); } catch (e) {}
 }
 
+/* ---------- CSV ---------- */
+function download(name, rows) {
+  const csv = rows.map(r => r.map(v => { const s = v == null ? "" : String(v); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(",")).join("\n");
+  const blob = new Blob(["\ufeff" + csv], {type: "text/csv;charset=utf-8"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+function resCsv() {
+  const rows = [["t", "sym", "side", "p", "rank", "risk", "reference_price", "max_up", "max_dn", "close_ret", "result", "hit", "hit_hours"]];
+  filteredLedger().forEach(r => rows.push([r.t, r.sym, r.side, r.p, r.rank, r.risk, r.reference_price, r.max_up, r.max_dn, r.close_ret, r.result === undefined ? "bekliyor" : r.result, r.hit, r.hit_hours]));
+  download("coin-radar-kayitlar.csv", rows);
+}
+function phCsv() {
+  const rows = [["recorded_at", "source", "symbol", "side", "probability", "price", "high", "low", "status", "error"]];
+  phRows().forEach(({r, src}) => rows.push([r.recorded_at, src, r.symbol, r.side || "up", r.probability, r.price, r.high, r.low, r.status, r.error]));
+  download("coin-radar-fiyat-kayitlari.csv", rows);
+}
+
+/* ---------- Tarayıcı kayıtları ---------- */
 async function pool(items, n, fn) {
   let i = 0; const res = new Array(items.length);
   const worker = async () => { while (i < items.length) { const k = i++; try { res[k] = {ok: true, v: await fn(items[k])}; } catch (e) { res[k] = {ok: false, e}; } } };
   await Promise.all(Array.from({length: Math.min(n, items.length)}, worker));
   return res;
 }
-function pickUp() {
-  const f = (D.meta && D.meta.filters) || {};
-  let cs = (D.coins || []).filter(c => isNum(c.p_up));
-  if (f.risk_filter_enabled !== false) cs = cs.filter(c => !isHigh(c));
-  if (f.direction_filter_enabled && isNum(f.direction_up_min)) cs = cs.filter(c => isNum(c.p_dir) && c.p_dir >= f.direction_up_min);
-  cs.sort((a, b) => b.p_up - a.p_up);
-  return cs.slice(0, isNum(f.top_k) ? f.top_k : 10);
-}
+function pickUp() { return pickSide("up"); }
 const msg = t => { $("ph-msg").textContent = t; };
 async function savePersonalNow() {
   if (!D) return;
-  const cs = pickUp();
+  const cs = pickSide("up").map(c => ({c, side: "up"})).concat(pickSide("dn").map(c => ({c, side: "dn"})));
   if (!cs.length) { msg("Uygun aday yok (risk/yön filtresi sonrası). Liste doldurulmaz."); return; }
   msg("Fiyatlar alınıyor…");
-  const at = new Date().toISOString();
-  const out = await pool(cs, 4, c => window.PriceHistory.quote(c.symbol));
-  const recs = cs.map((c, i) => out[i].ok
-    ? {symbol: c.symbol, recorded_at: at, price: out[i].v, probability: c.p_up, status: "pending", high: null, low: null, error: null}
-    : {symbol: c.symbol, recorded_at: at, price: null, probability: c.p_up, status: "unavailable", high: null, low: null, error: "Anlık fiyat alınamadı: " + (out[i].e && out[i].e.message || out[i].e)});
-  S.personal = S.personal.concat(recs).slice(-400);
+  const at = new Date().toISOString(), thr = isNum(D.threshold) ? D.threshold : 0.1;
+  const out = await pool(cs, 4, x => window.PriceHistory.quote(x.c.symbol));
+  const recs = cs.map((x, i) => {
+    const base = {symbol: x.c.symbol, side: x.side, recorded_at: at, probability: pOf(x.c, x.side), threshold: thr, high: null, low: null};
+    return out[i].ok ? Object.assign(base, {price: out[i].v, status: "pending", error: null})
+      : Object.assign(base, {price: null, status: "unavailable", error: "Anlık fiyat alınamadı: " + (out[i].e && out[i].e.message || out[i].e)});
+  });
+  S.personal = S.personal.concat(recs).slice(-1000);
   lsSet(LS_PERSONAL, S.personal);
-  msg(recs.length + " kayıt eklendi.");
+  msg(recs.length + " kayıt eklendi (▲ " + cs.filter(x => x.side === "up").length + ", ▼ " + cs.filter(x => x.side === "dn").length + ").");
   renderPrices(); refreshAll();
 }
 async function refreshAll() {
@@ -457,6 +801,7 @@ function bind() {
   $("q").addEventListener("input", () => { S.q = $("q").value || ""; renderPredictions(); });
   $("sort").addEventListener("change", () => { S.sort = $("sort").value || "prob"; renderPredictions(); });
   $("fav-only").addEventListener("change", () => { S.favOnly = !!$("fav-only").checked; renderPredictions(); });
+  $("picked-only").addEventListener("change", () => { S.pickedOnly = !!$("picked-only").checked; renderPredictions(); });
   $("hide-risk").checked = S.hideRisk;
   $("hide-risk").addEventListener("change", () => { S.hideRisk = !!$("hide-risk").checked; renderPredictions(); });
   const onList = e => {
@@ -465,31 +810,51 @@ function bind() {
     const row = t.closest && t.closest("[data-sym]"); if (row) openCoin(row.dataset.sym);
   };
   $("list-up").addEventListener("click", onList); $("list-dn").addEventListener("click", onList);
-  $("res-filter").addEventListener("change", () => { S.resFilter = $("res-filter").value || "all"; if (D) renderResults(); });
+  const rr = () => { S.resPage = 1; if (D) renderResults(); };
+  $("res-filter").addEventListener("change", () => { S.resFilter = $("res-filter").value || "all"; rr(); });
+  $("res-status").addEventListener("change", () => { S.resStatus = $("res-status").value || "all"; rr(); });
+  $("res-q").addEventListener("input", () => { S.resQ = $("res-q").value || ""; rr(); });
+  $("res-csv").addEventListener("click", resCsv);
+  $("res-pager").addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-to]"); if (b) { S.resPage = +b.dataset.to; renderResults(); } });
+  $("ph-pager").addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-to]"); if (b) { S.phPage = +b.dataset.to; renderPrices(); } });
+  $("ph-src").addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-v]"); if (!b) return; S.phSrc = b.dataset.v; S.phPage = 1; document.querySelectorAll("#ph-src button").forEach(x => x.classList.toggle("on", x === b)); renderPrices(); });
   $("ph-save").addEventListener("click", savePersonalNow);
   $("ph-refresh").addEventListener("click", refreshAll);
+  $("ph-csv").addEventListener("click", phCsv);
+  $("ph-clear").addEventListener("click", () => { if (!S.personal.length) { msg("Bu tarayıcıda kayıt yok."); return; } if (window.confirm && !window.confirm(S.personal.length + " kayıt bu tarayıcıdan silinsin mi?")) return; S.personal = []; lsSet(LS_PERSONAL, S.personal); msg("Kayıtlar silindi."); renderPrices(); });
+  $("theme").addEventListener("click", () => { const t = currentTheme() === "dark" ? "light" : "dark"; applyTheme(t); lsSet("cr-theme", t); });
   $("dlg-close").addEventListener("click", () => { const d = $("dlg"); if (d.close) d.close(); else d.removeAttribute("open"); });
+  $("dlg").addEventListener("click", e => { const d = $("dlg"); if (e.target === d && d.close) d.close(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshAll(); });
   setInterval(() => { if (!document.hidden) refreshAll(); }, 60000);
+  let rz = null;
+  if (typeof window.addEventListener === "function") window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (D && S.tab === "results") renderResults(); if (D && S.tab === "model") renderModel(); }, 150); });
+  bindTip();
 }
 
+async function getJson(url) { const r = await fetch(url + "?" + Date.now()); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }
 async function init() {
+  const th = lsGet("cr-theme", null); if (th === "light" || th === "dark") applyTheme(th);
   S.fav = lsGet("fav", []); if (!Array.isArray(S.fav)) S.fav = [];
   S.personal = lsGet(LS_PERSONAL, []); if (!Array.isArray(S.personal)) S.personal = [];
   bind(); renderPrices();
-  try {
-    const r = await fetch("data.json?" + Date.now());
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    D = await r.json();
-  } catch (e) {
+  const ledgerP = getJson("ledger.json").catch(() => null);
+  try { D = await getJson("data.json"); }
+  catch (e) {
     $("notice").innerHTML = '<div class="err">Veri bulunamadı. Actions sekmesinden update-data iş akışını çalıştır.</div>';
+    $("fresh").innerHTML = '<i class="dot old"></i><span>Veri yok</span>';
     return;
   }
-  S.serverPH = JSON.parse(JSON.stringify(D.price_history || []));
-  renderStats(); renderPredictions(); renderResults(); renderTrack(); renderPrices(); renderModel();
+  const l = await ledgerP;
+  L = l && Array.isArray(l.track) ? l : null;
+  S.serverPH = JSON.parse(JSON.stringify(ledger().price_history || []));
+  ["up", "dn"].forEach(s => { S.picked[s] = {}; pickSide(s).forEach((c, i) => { S.picked[s][c.symbol] = i + 1; }); });
+  renderStats(); renderPredictions(); renderResults(); renderPrices(); renderModel();
+  const h = (typeof location !== "undefined" && location.hash || "").replace("#", "");
+  if (h && TABS.indexOf(h) >= 0) showTab(h);
   refreshAll();
 }
-window.CoinRadar = {showTab, openCoin, state: S};
+window.CoinRadar = {showTab, openCoin, state: S, pickUp};
 init();
 })();
 </script>

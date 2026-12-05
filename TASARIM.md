@@ -6,8 +6,9 @@
 
 - Etiket: ±%10 simetrik, 24 saat, ilk temas; aynı mum belirsiz (NaN).
 - Modeller: `p_up`, `p_dn`, `p_dir` — LightGBM + isotonic calibration, walk-forward, 24 saat purge.
-- Arayüz: iki sütunlu tahmin listesi (yükseliş/düşüş), Sonuçlar, Fiyat kayıtları, Takip, Model sekmeleri.
-- Kayıt defteri `result` değerleri: `yukari`, `asagi`, `yok`, `belirsiz`.
+- Arayüz: iki sütunlu tahmin listesi (yükseliş/düşüş), Performans (eski Sonuçlar + Takip birleşik), Fiyat kayıtları, Model sekmeleri; koyu/açık tema.
+- Kayıt defteri (`docs/ledger.json`) `result` değerleri: `yukari`, `asagi`, `yok`, `belirsiz`, `veri_yok`.
+- Yön filtresi, yön modeli zayıfsa (`dir_auc < direction_min_auc`) `p_up`/`p_dn` dengesine geçer.
 - Risk ve yön filtresi yalnızca çıktı/seçim aşamasında uygulanır.
 
 ## 2. Öneri A — ATR tabanlı asimetrik bariyer (uygulanmadı)
